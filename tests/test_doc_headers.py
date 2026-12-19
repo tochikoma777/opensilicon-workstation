@@ -5,6 +5,7 @@
 """
 
 from pathlib import Path
+import re
 
 import pytest
 
@@ -88,9 +89,25 @@ def test_command_boundaries_not_deleted():
     assert "任一失败即停下" in end and "停下，不执行 /clear、/init、/start" in end
 
 
-def test_first_card_is_self_contained():
-    card = (ROOT / "docs/任务卡/任务卡-阶段0-文档定稿.md").read_text(encoding="utf-8")
+def current_card():
+    """取阶段编号最大且未完成的任务卡；与 smoke_bootstrap.py 同语义。"""
+    candidates = []
+    for path in (ROOT / "docs/任务卡").glob("*.md"):
+        m = re.search(r"阶段(\d+)", path.name)
+        if not m:
+            continue
+        if "**状态**：已完成" in path.read_text(encoding="utf-8"):
+            continue
+        candidates.append((int(m.group(1)), path))
+    return max(candidates, default=(None, None))[1]
+
+
+def test_current_card_is_self_contained():
+    card = current_card()
+    assert card is not None, "没有未完成任务卡"
+    text = card.read_text(encoding="utf-8")
     for section in [f"## {i}." for i in range(8)]:
-        assert section in card, f"首卡缺 {section} 段"
-    assert "按项目实际情况优化" in card, "首卡缺「优化 /start、/end 命令」项"
-    assert "阶段 1（M0 地基）任务卡" in card, "首卡缺「写阶段 1 任务卡」项"
+        assert section in text, f"{card.name} 缺 {section} 段"
+    assert "## 4. DoD" in text and ("- [ ]" in text or "- [x]" in text), "DoD 不可勾选"
+    assert "真实运行证据" in text, f"{card.name} 缺真实运行证据要求"
+    assert "## 6. Agent 有异议可直接提" in text, "异议声明被删"
