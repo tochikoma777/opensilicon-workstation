@@ -1,0 +1,30 @@
+# 本地产物与依赖目录（按 §3A.1 核对表：不生成，按 .gitignore 排除）
+.venv/
+venv/
+node_modules/
+runs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+dist/
+build/
+
+# 归档目录：归档已完成任务卡与阶段审计中间产物，不入库；删除需确认
+tmp/
+
+# 本地输入件 / 敏感数据
+.env
+*.key
+*.pem
+secrets/
+
+# 项目根只读原件与本流程文档（输入件纪律 / §3A.11：不入库，永久只读）
+原始需求-版本1.md
+原始需求-版本2.md
+从0到1开发流程与规范.md
+
+# 编辑器与系统
+.idea/
+.vscode/
+.DS_Store

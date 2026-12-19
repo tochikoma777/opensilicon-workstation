@@ -1,0 +1,75 @@
+# 贡献指南
+
+> **文件名**：CONTRIBUTING.md（固定，不带版本号）
+> **当前版本**：v0.3 · **对应 tag**：`—` · **生成日期**：2026-12-18
+> **维护方**：Agent · **上游文档**：`docs/执行手册.md`
+> **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
+> **本文档唯一回答的问题**：人怎么参与、提交规范是什么
+> Agent 规约见 `CODEBUDDY.md`；本文只写人参与的路径。
+
+## 环境
+
+| 项 | 口径 |
+|---|---|
+| 运行链路 | 100% 免费/开源工具与库；项目本体 Apache-2.0 |
+| 资源基线 | 见《决策台账》D11 与《设计方案》§9（设计预算，非实测；M0 实测后公示）；普通笔记本可跑 |
+| 本地依赖（启动包骨架） | Python 3 + pytest；无重依赖 |
+| 版本锁 | 工具固定 commit 与镜像 digest：**未获得 + 原因：工具链尚未接入**，M0 实测后回填；PDK 由 volare 按锁定 digest 在用户侧拉取 |
+| LLM | 本地开源权重 + vLLM/Ollama 为零费用零外联路径；商业 API 由贡献者自行承担并需明确数据去向 |
+
+## 运行与测试
+
+```bash
+# 在项目根目录执行（启动包骨架内真实可跑）
+python -m pip install pytest                                              # 安装测试依赖
+python -m pytest tests/ -q                                               # 全部测试
+python -m pytest tests/test_doc_headers.py -q                            # 单个测试文件
+python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q  # 单个测试用例
+python tests/smoke_bootstrap.py                                          # 冒烟 / 启动包文档校验
+python -m pytest tests/test_stage_review_gate.py -q                      # 定稿审查门禁
+```
+
+真实实验（真实运行证据）：未获得 + 原因：阶段 1（M0 地基）尚未开始，OSW 本体未实现；目标为锚点 demo `uart_apb` 在 SKY130A 上手工驱动出 GDS，并由 CI 每日产出 `evidence.json`。
+
+## 门禁
+
+- 测试全绿 + 真实运行证据非空（不是单测冒充）；失败 / 中断记录保留，不伪造产物引用。
+- 估算与实测分列；推演标「推演」；未获得写「未获得 + 原因」；E3 断言不进验收硬指标与 SBOM 确定字段。
+- 任何「改善/退化」声明附相对实测噪声阈值 T 的位置；T 未标定禁展示「优于/劣于」。
+- `license-check` 白名单 + 每次 release 发布 SBOM；M 级依赖须满足「许可证白名单 + `docker compose up` 后无需手动构建 + CI 独立 smoke test」三条。
+- 沙箱与工具边界为安全基线，全部基线纳入 V6 自动化测试；密钥不进仓库 / 日志 / 报告。
+- 发布达标：V1~V8 全绿 + 3 名外部试用者按文档独立完成 US-1，才允许打 v1.0。
+
+## 提交规范
+
+- 一个 commit 一类改动（骨架 / 功能 / 测试 / 文档分开）；按路径显式 `git add`，不用 `git add -A`。
+- 禁止 `git clean -fd`；已完成任务卡 `git mv` 到 `tmp/` 不删除；`tmp/` 内删除仍需负责人确认。
+- tag 只由代码里程碑触发，命名与打 tag 由负责人拍板；纯文档刷新不打 tag；已发布 tag 不移动、不重打；tag 指向代码提交，不指向收尾文档提交。
+- 代码、配置、CLI 输出、字段名用英文；说明文档用中文；中文 README 为权威，翻译版不产生新结论。
+- 文档文件名固定不带版本号，版本写文档头；版本变了必须同步正文；重命名后全局 grep 旧名应为 0。
+- 架构 / 状态机 / Adapter 规范 / Agent 接口 / 噪声方法变更走 `docs/rfcs/`，模板含动机、证据等级、兼容影响、验收脚本改动。
+
+## 贡献一个方法 / 功能
+
+| 贡献类型 | 契约 / 入口 | 门槛 |
+|---|---|---|
+| 新 EDA 工具 | `adapters/<tool>/adapter.yaml` + parser + progress_anchors 锚点测试 | 中 |
+| 新 PDK | `pdk_configs/` + PDKAdapter + `signoff_deck_inventory()` | 高 |
+| Agent 提示词 | `agents/prompts/*.yaml`，附 A/B 对比数据更佳 | 低 |
+| 新 demo | `demo/<name>/`（需求 + 参考 RTL + cocotb 用例） | 低 |
+| UI 翻译 / 噪声案例与错误模式库 | 文档与知识库 | 低 |
+
+统一 Adapter 接口 `prepare(ctx) → run() → collect() → metrics() → evidence()`；每个 adapter 必带 `image_digest`（当前未获得 + 原因：未探测）、`metric_schema`、`sandbox`、`exit_criteria`；比较类 criterion 先查 `NoiseProfile`，无 Profile 时降级 `unevaluated`，不允许静默按固定容差判定。冒烟：每个 M 级依赖在 CI 有独立 smoke test（§5.3 准入第 3 条）。
+
+## 文档分工
+
+| 想回答的问题 | 去哪 |
+|---|---|
+| 我要什么、哪些已拍板 | `docs/参考/原始需求.md` |
+| 为什么这么定、代价、何时推翻 | `docs/决策台账.md` |
+| 系统长什么样、为什么 | `docs/设计方案.md` |
+| 怎么干活、红线、DoD、验收模板 | `docs/执行手册.md` |
+| 文档版本 ↔ 代码 tag | `docs/文档维护日志.md` |
+| 现在到哪、下一步 | `docs/状态.md` |
+| 这一阶段交付了什么 | `docs/记录/验收报告/README.md` |
+| 数字真值 / 按时间事实 / 成本 / 原则 / 全景 | `docs/记录/` 对应占位文档（有真实数据才写正文） |

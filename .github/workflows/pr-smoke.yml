@@ -1,0 +1,24 @@
+name: pr-smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      # PR 只跑轻量三步，不装重依赖；必需路径只放入库交付件
+      - name: 单测（文档头八要素）
+        run: |
+          python -m pip install pytest
+          python -m pytest tests/ -q
+      - name: 定稿审查门禁（失败即拦截，等负责人裁决）
+        run: python -m pytest tests/test_stage_review_gate.py -q
+      - name: 冒烟 + 启动包文档校验
+        run: python tests/smoke_bootstrap.py
