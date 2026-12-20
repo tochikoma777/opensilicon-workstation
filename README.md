@@ -1,7 +1,7 @@
 # OpenSilicon Workstation（OSW）
 
 > **文件名**：README.md（固定，不带版本号）
-> **当前版本**：v0.5 · **对应 tag**：`v0.1.0-m0` · **生成日期**：2026-12-20
+> **当前版本**：v0.7 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-20
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` · `docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么安装、怎么跑、怎么贡献
@@ -19,17 +19,20 @@
 
 ## 五分钟上手
 
-> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`），含真实 `uart_apb` × SKY130A 流程与 R2 证据包。核心实现见 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`。以下命令在项目根目录执行，推荐先激活 `.venv`：
+> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）与阶段 2 = M1 规格与生成（已完成，tag `v0.2.0-m1`，待负责人验收）。M0 含真实 `uart_apb` × SKY130A 流程与 R2 证据包；M1 含输入映射矩阵/S0 双模式、SpecReview/RTLGen/TestGen、审查批注与 Review/Agent 屏、本地 LLM/kepler-formal 评估报告。以下命令在项目根目录执行，推荐先激活 `.venv`：
 
 ```bash
 python -m pip install --constraint requirements.lock.txt -e '.[test]'   # 锁定依赖
-python -m pytest tests/ -q                                              # 全部测试（当前 163 passed）
+python -m pytest tests/ -q                                              # 全部测试（当前 199 passed）
 python tests/smoke_bootstrap.py                                         # 启动包冒烟
 python -m ci.license_check --json                                       # 许可证/版本锁检查
 python -m ci.fetch_pdk --pdk-root pdk                                   # 拉取并校验 Sky130A
 python -m ci.run_daily_r2 --base daily --pdk-root pdk --threads 4       # 同条件真实双跑 + 证据
 OSW_THREADS=4 python -m osw.cli doctor runs/m0/m0-pass-r1/run_manifest.json --pdk-root pdk --threads 4
 OSW_THREADS=4 python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4
+python -m ci.run_m1_evidence                                            # M1 真实运行证据（fixture 接口测试，非 LLM）
+python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm-eval-ollama.json
+python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json
 npm --prefix web/frontend run build                                     # 前端生产构建
 ```
 
@@ -39,15 +42,18 @@ npm --prefix web/frontend run build                                     # 前端
 
 已获得真实 M0 运行证据（2026-12-20）：`demo/uart_apb` × SKY130A 两轮 LibreLane 3.0.17 容器化运行，GDS/DRC=0/LVS MATCH/STA/geometry_digest 已生成；证据包位于 `evidence/m0-pass-r1-*`、`evidence/m0-pass-r2-*`，复算 `python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4`。`docker compose up` 仍未实现（M3）；不在此给出不可运行的命令。
 
+M1 真实运行证据（2026-12-20）：`evidence/m1/` 含 run_id=`m1-evidence-001` 的 14 条事件、输入映射投影、Review 批注/回应配对、Agent 活动投影与 `spec_review.json`；provider=`fixture` 是明确标注的离线接口测试 provider（不是 LLM）。本地 Ollama 真实探测不可用（未安装/未运行），详见 `docs/记录/本地LLM评测报告.md`；kepler-formal 未安装，仅报告不进入硬验收，详见 `docs/记录/kepler-formal-L1评估报告.md`。
+
 ## 实测结果
 
 | 方法 | 指标 | 边界 |
 |---|---|---|
-| 未获得 + 原因：项目尚未开工 | 未获得 + 原因：无本项目实测数据 | 外部参考不作为验收门槛；实测后回填并划掉外部值 |
+| M0 `uart_apb` × SKY130A 双跑 | DRC=0、LVS MATCH、STA 收敛、R2 一致（见阶段 1 验收报告） | 非商业 sign-off 等价；T 未标定 |
+| M1 fixture 运行证据（非 LLM） | 14 事件、SpecReview prompt/completion tokens 1408/105、Review 配对已回应 | 明确标注为接口测试 provider；真实本地 LLM 输出未获得 + 原因：本机无 Ollama/模型 |
 
 ## 面板 / 可视化
 
-起服务：未获得 + 原因：UI 尚未实现（设计目标为 `docker compose up` 后 UI 可访问 ≤60s）。
+前端现有 Flow / Review / Logs / Artifacts / Agent 投影屏（`npm --prefix web/frontend run build` 通过）；完整 9 屏 + 3 抽屉 + ⌘K、`docker compose up` 一键部署仍属后续里程碑。
 
 | 图 / 屏 | 回答什么问句 |
 |---|---|
@@ -89,6 +95,9 @@ npm --prefix web/frontend run build                                     # 前端
 | 跑单个测试用例 | `python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q` |
 | 冒烟 / 文档校验 | `python tests/smoke_bootstrap.py` |
 | 跑审查门禁 | `python -m pytest tests/test_stage_review_gate.py -q` |
+| M1 真实证据生成（fixture，非 LLM） | `python -m ci.run_m1_evidence` |
+| 本地 LLM 评测（Ollama / fixture） | `python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm-eval-ollama.json` |
+| kepler-formal L1 评估（仅报告） | `python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json` |
 
 ## 边界与不做项
 
@@ -109,7 +118,7 @@ npm --prefix web/frontend run build                                     # 前端
 | 文档版本 ↔ 代码 tag | `docs/文档维护日志.md` |
 | 在这个仓库里干活守什么 | `CODEBUDDY.md` |
 | 现在到哪、下一步 | `docs/状态.md` |
-| 这一阶段做什么 | `docs/任务卡/任务卡-阶段2-M1规格与生成.md` |
+| 这一阶段做什么 | `docs/任务卡/任务卡-阶段3-M2物理段闭环.md` |
 | 人怎么参与、提交规范 | `CONTRIBUTING.md` |
 | 每个 tag 交付了什么 | `CHANGELOG.md` |
 | 这一阶段交付了什么 | `docs/记录/验收报告/README.md` |

@@ -1,7 +1,7 @@
 # 贡献指南
 
 > **文件名**：CONTRIBUTING.md（固定，不带版本号）
-> **当前版本**：v0.4 · **对应 tag**：`v0.1.0-m0` · **生成日期**：2026-12-20
+> **当前版本**：v0.6 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-20
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么参与、提交规范是什么
@@ -14,6 +14,7 @@
 | 运行链路 | 100% 免费/开源工具与库；项目本体 Apache-2.0 |
 | 资源基线 | 见《决策台账》D11 与《设计方案》§9（设计预算，非实测；M0 实测后公示）；普通笔记本可跑 |
 | 本地依赖（M0） | Python 3.13 + `requirements.lock.txt`；Node 18+ 构建前端；Docker；Sky130A PDK（`python -m ci.fetch_pdk`） |
+| 本地依赖（M1） | 同上；`agents/prompts/*.yaml` 与 `agents/schemas/*.json` 随仓库；本地 LLM 可选 Ollama（零付费、零外联）；kepler-formal 仅评估报告、未进入主链路 |
 | 版本锁 | LibreLane `v0.1.0-m0` 镜像 `sha256:167734...`、PDK volare `8afc834...`；详见 `docs/licenses.md` |
 | LLM | 本地开源权重 + vLLM/Ollama 为零费用零外联路径；商业 API 由贡献者自行承担并需明确数据去向 |
 
@@ -32,9 +33,12 @@ python -m ci.fetch_pdk --pdk-root pdk                                    # 拉�
 python -m ci.run_daily_r2 --base m0-local --pdk-root pdk --threads 4     # 真实双跑与证据
 python -m osw.cli doctor runs/m0/m0-pass-r1/run_manifest.json --pdk-root pdk --threads 4
 python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4
+python -m ci.run_m1_evidence                                              # M1 fixture 接口测试运行证据（非 LLM）
+python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm-eval-ollama.json
+python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json
 ```
 
-真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`。
+真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`；阶段 2 M1 已完成（tag `v0.2.0-m1`，待负责人验收），证据见 `evidence/m1/` 与 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`。
 
 ## 门禁
 
@@ -43,13 +47,14 @@ python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4
 - 任何「改善/退化」声明附相对实测噪声阈值 T 的位置；T 未标定禁展示「优于/劣于」。
 - `license-check` 白名单 + 每次 release 发布 SBOM；M 级依赖须满足「许可证白名单 + `docker compose up` 后无需手动构建 + CI 独立 smoke test」三条。
 - 沙箱与工具边界为安全基线，全部基线纳入 V6 自动化测试；密钥不进仓库 / 日志 / 报告。
+- M1 Agent 输出须通过 JSON Schema 校验、工具白名单/路径/命令/env 边界与四层上下文预算；LLM 不可用时降级人工模式，不假装通过；fixture provider 必须显式标注非 LLM，不把 fixture 数据当真实 LLM 指标。
 - 发布达标：V1~V8 全绿 + 3 名外部试用者按文档独立完成 US-1，才允许打 v1.0。
 
 ## 提交规范
 
 - 一个 commit 一类改动（骨架 / 功能 / 测试 / 文档分开）；按路径显式 `git add`，不用 `git add -A`。
 - 禁止 `git clean -fd`；已完成任务卡 `git mv` 到 `tmp/` 不删除；`tmp/` 内删除仍需负责人确认。
-- tag 只由代码里程碑触发，命名与打 tag 由负责人拍板；纯文档刷新不打 tag；已发布 tag 不移动、不重打；tag 指向代码提交，不指向收尾文档提交。
+- tag 只由代码里程碑触发，命名按 `docs/决策台账.md` D16 或负责人裁决；由负责人触发 `/end` 打 annotated tag；纯文档刷新不打 tag；已发布 tag 不移动、不重打；tag 指向代码提交，不指向收尾文档提交。
 - 代码、配置、CLI 输出、字段名用英文；说明文档用中文；中文 README 为权威，翻译版不产生新结论。
 - 文档文件名固定不带版本号，版本写文档头；版本变了必须同步正文；重命名后全局 grep 旧名应为 0。
 - 架构 / 状态机 / Adapter 规范 / Agent 接口 / 噪声方法变更走 `docs/rfcs/`，模板含动机、证据等级、兼容影响、验收脚本改动。

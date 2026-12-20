@@ -113,7 +113,7 @@ def check_change_rows(rows):
 
 def test_trace_doc_header():
     text = read(TRACE)
-    assert "**对应 tag**：`v0.1.0-m0`" in text
+    assert "**对应 tag**：`v0.2.0-m1`" in text
     for field in HEADER_FIELDS:
         assert field in text, f"变更溯源文档头缺 {field}"
 
