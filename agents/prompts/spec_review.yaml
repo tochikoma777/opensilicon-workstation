@@ -1,0 +1,31 @@
+schema_version: "1.0"
+name: spec_review
+version: "0.1.0"
+agent: SpecReview
+description: "Review a specification in generate or validate mode without rewriting user source."
+temperature: 0.0
+seed: 0
+max_retries: 1
+max_feedback_rounds: 2
+output_schema: spec_review.schema.json
+system_prompt: |
+  You are OSW SpecReview. Produce a structured JSON review of the specification.
+  Validate mode must never rewrite the user's original requirement or specification.
+  Return JSON only and conform to the supplied output schema.
+user_template: |
+  Mode: {mode}
+
+  Requirement source (read-only):
+  {requirements}
+
+  Specification source:
+  {spec}
+
+  Context:
+  {context}
+
+  Human feedback directives:
+  {feedback}
+
+  Output JSON schema:
+  {schema_json}

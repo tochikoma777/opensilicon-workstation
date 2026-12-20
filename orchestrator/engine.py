@@ -12,6 +12,8 @@ from orchestrator.contracts.event import create_event
 from orchestrator.contracts.manifest import validate_manifest
 from orchestrator.dag import Dag, default_dag
 from orchestrator.event_store import EventStore
+from orchestrator.input_mapping import validate_input_mapping_record
+from orchestrator.reviews import normalize_annotations, normalize_agent_responses
 from orchestrator.state import RunState
 from orchestrator.states import StageStatus
 
@@ -229,7 +231,14 @@ class Orchestrator:
                 "Manifest run_id does not match the command run_id",
                 {"field": "manifest.run_id", "fix": "Use the same run_id"},
             )
-        skipped_nodes = payload.get("skipped_nodes", [])
+        input_mapping = payload.get("input_mapping")
+        if input_mapping is not None:
+            validate_input_mapping_record(input_mapping)
+        skipped_nodes = payload.get("skipped_nodes")
+        if skipped_nodes is None and input_mapping is not None:
+            skipped_nodes = list(input_mapping.get("skipped_nodes", []))
+        if skipped_nodes is None:
+            skipped_nodes = []
         if not isinstance(skipped_nodes, list):
             raise ContractError(
                 "INVALID_SKIPPED_NODES",
@@ -266,23 +275,21 @@ class Orchestrator:
             "dag_revision": snapshot["dag_revision"],
             "policy_revision": snapshot["policy_revision"],
         }
+        request_payload: dict[str, Any] = {
+            "manifest_digest": manifest["manifest_digest"],
+            "manifest": manifest,
+            "parent_run_id": manifest["parent_run_id"],
+            "retry_of": manifest["retry_of"],
+            "binding": binding,
+            "skipped_nodes": skipped_nodes,
+        }
+        if input_mapping is not None:
+            request_payload["input_mapping"] = input_mapping
         return self._events(
             start_seq,
             run_id,
             None,
-            [
-                (
-                    "RunRequested",
-                    {
-                        "manifest_digest": manifest["manifest_digest"],
-                        "manifest": manifest,
-                        "parent_run_id": manifest["parent_run_id"],
-                        "retry_of": manifest["retry_of"],
-                        "binding": binding,
-                        "skipped_nodes": skipped_nodes,
-                    },
-                )
-            ],
+            [("RunRequested", request_payload)],
             actor=actor,
             ts=ts,
         )
@@ -604,11 +611,43 @@ class Orchestrator:
                 f"Unsupported review decision: {decision}",
                 {"field": "decision", "fix": "Use approve, approve_with_concern, request_changes, or comment"},
             )
+        annotations = normalize_annotations(payload.get("annotations"), dag=self.dag)
+        agent_responses = normalize_agent_responses(payload.get("agent_responses"))
+        items: list[tuple[str, Mapping[str, Any]]] = []
+        for annotation in annotations:
+            items.append(
+                (
+                    "ReviewCommented",
+                    {
+                        "gate": gate_id,
+                        "decision": "comment",
+                        "actor": actor,
+                        "comment": annotation["comment"],
+                        **binding,
+                        "annotation": annotation,
+                    },
+                )
+            )
+        for response in agent_responses:
+            items.append(
+                (
+                    "ReviewCommented",
+                    {
+                        "gate": gate_id,
+                        "decision": "comment",
+                        "actor": actor,
+                        "comment": response["response"],
+                        **binding,
+                        "agent_response": response,
+                    },
+                )
+            )
+        items.append((event_type, review_payload))
         return self._events(
             start_seq,
             run_id,
             gate_id,
-            [(event_type, review_payload)],
+            items,
             actor=actor,
             ts=ts,
         )

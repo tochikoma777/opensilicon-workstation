@@ -1,0 +1,32 @@
+schema_version: "1.0"
+name: rtl_gen
+version: "0.1.0"
+agent: RTLGen
+description: "Generate RTL files from reviewed spec, respecting feedback-response pairing."
+temperature: 0.0
+seed: 0
+max_retries: 1
+max_feedback_rounds: 2
+output_schema: rtl_gen.schema.json
+system_prompt: |
+  You are OSW RTLGen. Generate Verilog files from the reviewed specification.
+  Do not rewrite user source documents. Return JSON only and answer every human
+  feedback directive with fixed, unable, or needs_human.
+user_template: |
+  Requirements:
+  {requirements}
+
+  Specification:
+  {spec}
+
+  Reference RTL:
+  {rtl}
+
+  Context:
+  {context}
+
+  Human feedback directives:
+  {feedback}
+
+  Output JSON schema:
+  {schema_json}

@@ -6,20 +6,26 @@ import asyncio
 import json
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from orchestrator.contracts import ContractError
+from orchestrator.engine import Orchestrator
 from orchestrator.event_store import EventStore
+from orchestrator.input_mapping import build_input_mapping
 from web.backend.projection import (
     RunNotFoundError,
+    agent_projection,
     artifacts_projection,
     events_projection,
     flow_projection,
+    input_mapping_projection,
     logs_projection,
+    review_projection,
 )
 
 
@@ -62,6 +68,62 @@ def create_app(db_path: Path | str = "runs/events.sqlite3") -> FastAPI:
     def get_flow(run_id: str) -> dict[str, Any]:
         with require_store() as store:
             return flow_projection(store, run_id)
+
+    @app.post("/api/v1/input-mapping")
+    def preview_input_mapping(payload: dict[str, Any]) -> dict[str, Any]:
+        return build_input_mapping(
+            has_requirement=payload.get("has_requirement", False),
+            has_spec=payload.get("has_spec", False),
+            has_rtl=payload.get("has_rtl", False),
+            skip_s0=payload.get("skip_s0", False),
+            skip_s1=payload.get("skip_s1", False),
+            skip_s0_reason=payload.get("skip_s0_reason"),
+            skip_s1_reason=payload.get("skip_s1_reason"),
+        )
+
+    @app.get("/api/v1/runs/{run_id}/input-mapping")
+    def get_input_mapping(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return input_mapping_projection(store, run_id)
+
+    @app.get("/api/v1/runs/{run_id}/review")
+    def get_review(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return review_projection(store, run_id)
+
+    @app.post("/api/v1/runs/{run_id}/reviews")
+    def submit_review(
+        run_id: str,
+        payload: dict[str, Any],
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        with require_store() as store:
+            if not store.list_events(run_id):
+                raise RunNotFoundError(run_id)
+            orchestrator = Orchestrator(store)
+            state = orchestrator.replay(run_id)
+            body = dict(payload)
+            actor = str(body.pop("actor", "human") or "human")
+            for key in ("revision_digest", "dag_revision", "policy_revision"):
+                if key not in body and key in state.binding:
+                    body[key] = state.binding[key]
+            result = orchestrator.handle(
+                "submit_review",
+                run_id=run_id,
+                payload=body,
+                idempotency_key=idempotency_key or f"review-{uuid4().hex}",
+                actor=actor,
+            )
+            return {
+                "created": result["created"],
+                "events": result["events"],
+                "review": review_projection(store, run_id),
+            }
+
+    @app.get("/api/v1/runs/{run_id}/agent")
+    def get_agent_activity(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return agent_projection(store, run_id)
 
     @app.get("/api/v1/runs/{run_id}/logs")
     def get_logs(

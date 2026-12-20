@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://osw.local/schemas/spec_review.schema.json",
+  "title": "SpecReviewOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "agent",
+    "mode",
+    "summary",
+    "completeness_score",
+    "ambiguities",
+    "missing",
+    "contradictions",
+    "functional_assertions",
+    "trace_matrix",
+    "responses",
+    "user_source_modified"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "agent": {"const": "SpecReview"},
+    "mode": {
+      "enum": ["generate", "validate", "validate_degraded", "extract_minimal"]
+    },
+    "summary": {"type": "string", "minLength": 1},
+    "completeness_score": {"type": "number", "minimum": 0, "maximum": 1},
+    "ambiguities": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/finding"}
+    },
+    "missing": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/finding"}
+    },
+    "contradictions": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/contradiction"}
+    },
+    "functional_assertions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "expression"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "expression": {"type": "string", "minLength": 1},
+          "description": {"type": "string"},
+          "reference_check": {"type": "string"}
+        }
+      }
+    },
+    "trace_matrix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requirement_id", "spec_clause"],
+        "properties": {
+          "requirement_id": {"type": "string", "minLength": 1},
+          "spec_clause": {"type": "string", "minLength": 1},
+          "status": {"enum": ["linked", "missing", "ambiguous"]},
+          "evidence": {"type": "string"}
+        }
+      }
+    },
+    "parsed_spec": {"type": "object"},
+    "responses": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/response"}
+    },
+    "user_source_modified": {"const": false}
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "location", "description"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "location": {"type": "string", "minLength": 1},
+        "description": {"type": "string", "minLength": 1},
+        "severity": {"enum": ["low", "medium", "high"]}
+      }
+    },
+    "contradiction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "refs"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "description": {"type": "string", "minLength": 1},
+        "refs": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["annotation_id", "status", "response"],
+      "properties": {
+        "annotation_id": {"type": "string", "minLength": 1},
+        "status": {"enum": ["fixed", "unable", "needs_human"]},
+        "response": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

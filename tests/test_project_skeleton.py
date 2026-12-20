@@ -36,5 +36,9 @@ def test_frontend_uses_react_18_and_strict_typescript():
     assert tsconfig["compilerOptions"]["strict"] is True
 
 
-def test_m1_agent_layer_is_not_scaffolded():
-    assert not (ROOT / "agents").exists()
+def test_m1_agent_layer_is_scaffolded():
+    agents = ROOT / "agents"
+    assert (agents / "__init__.py").is_file()
+    for name in ("spec_review", "rtl_gen", "test_gen"):
+        assert (agents / "prompts" / f"{name}.yaml").is_file()
+        assert (agents / "schemas" / f"{name}.schema.json").is_file()

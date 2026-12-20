@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://osw.local/schemas/rtl_gen.schema.json",
+  "title": "RTLGenOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "agent",
+    "summary",
+    "files",
+    "responses",
+    "user_source_modified"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "agent": {"const": "RTLGen"},
+    "summary": {"type": "string", "minLength": 1},
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "content"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "content": {"type": "string", "minLength": 1},
+          "language": {"enum": ["verilog", "systemverilog"]}
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "responses": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/response"}
+    },
+    "user_source_modified": {"const": false}
+  },
+  "$defs": {
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["annotation_id", "status", "response"],
+      "properties": {
+        "annotation_id": {"type": "string", "minLength": 1},
+        "status": {"enum": ["fixed", "unable", "needs_human"]},
+        "response": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

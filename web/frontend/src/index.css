@@ -352,3 +352,162 @@ button.active {
     box-shadow: 0 0 0 8px rgba(167, 139, 250, 0);
   }
 }
+
+textarea {
+  font: inherit;
+  color: inherit;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem;
+  width: 100%;
+}
+
+.review-panel,
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.review-binding,
+.form-row,
+.submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.review-binding code {
+  background: #111827;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 0.15rem 0.4rem;
+}
+
+.card-grid,
+.metric-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.review-card,
+.metric-card,
+.invocation-card {
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #111827;
+  padding: 0.75rem;
+}
+
+.review-card h3,
+.metric-card strong {
+  margin: 0 0 0.25rem;
+}
+
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.metric-card span {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.metric-card small,
+.muted {
+  color: #94a3b8;
+}
+
+.form-row label,
+.form-wide {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.form-wide {
+  flex: 1 1 240px;
+}
+
+.pending-list,
+.pair-list {
+  margin: 0.5rem 0;
+  padding-left: 1.2rem;
+}
+
+.pair-unanswered {
+  border-left: 3px solid var(--fail);
+  padding-left: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.pair-answered {
+  border-left: 3px solid var(--ok);
+  padding-left: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.unanswered,
+.failure-reason {
+  color: var(--fail);
+}
+
+.agent-response {
+  color: var(--ok);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.data-table th,
+.data-table td {
+  border: 1px solid #334155;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.invocation-card header {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.badge {
+  border: 1px solid #334155;
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.72rem;
+}
+
+.badge-warning {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.invocation-grid {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.invocation-grid dt {
+  color: #94a3b8;
+}
+
+.invocation-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

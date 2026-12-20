@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchFlow } from "./api";
+import AgentView from "./AgentView";
 import ArtifactsView from "./ArtifactsView";
 import FlowView from "./FlowView";
 import LogsView from "./LogsView";
+import ReviewView from "./ReviewView";
 import type { FlowProjection } from "./types";
 
-type Tab = "flow" | "logs" | "artifacts";
+type Tab = "flow" | "review" | "logs" | "artifacts" | "agent";
 
 function initialRunId(): string {
   return new URLSearchParams(window.location.search).get("run") ?? "run-1";
@@ -50,7 +52,7 @@ export default function App() {
       <header className="app-header">
         <div>
           <h1>OpenSilicon Workstation</h1>
-          <p>M0 projections: Flow · Logs · Artifacts</p>
+          <p>M1 projections: Flow · Review · Logs · Artifacts · Agent</p>
         </div>
         <div className="run-controls">
           <input
@@ -70,7 +72,7 @@ export default function App() {
         </div>
       </header>
       <nav className="tabs" aria-label="Screens">
-        {(["flow", "logs", "artifacts"] as Tab[]).map((item) => (
+        {(["flow", "review", "logs", "artifacts", "agent"] as Tab[]).map((item) => (
           <button
             key={item}
             type="button"
@@ -85,11 +87,17 @@ export default function App() {
         {tab === "flow" && (
           <FlowView flow={flow} loading={loading} error={error} />
         )}
+        {tab === "review" && (
+          <ReviewView runId={runId} refreshToken={refreshToken} />
+        )}
         {tab === "logs" && (
           <LogsView runId={runId} refreshToken={refreshToken} />
         )}
         {tab === "artifacts" && (
           <ArtifactsView runId={runId} refreshToken={refreshToken} />
+        )}
+        {tab === "agent" && (
+          <AgentView runId={runId} refreshToken={refreshToken} />
         )}
       </main>
     </div>

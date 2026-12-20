@@ -26,11 +26,12 @@ osw = "osw.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["osw*", "orchestrator*", "adapters*", "web*", "ci*"]
+include = ["osw*", "orchestrator*", "adapters*", "agents*", "web*", "ci*"]
 exclude = ["tests*", "web.frontend*"]
 
 [tool.setuptools.package-data]
 orchestrator = ["schemas/*.json", "golden/*.json"]
+agents = ["prompts/*.yaml", "schemas/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

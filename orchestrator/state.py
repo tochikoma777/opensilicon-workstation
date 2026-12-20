@@ -37,6 +37,7 @@ class RunState:
         self.cancel_reason: str | None = None
         self.manifest_digest: str | None = None
         self.binding: dict[str, str] = {}
+        self.input_mapping: dict[str, Any] | None = None
         self.last_seq = 0
         self.nodes: dict[str, NodeState] = {
             node_id: NodeState(node_id=node_id) for node_id in dag.nodes
@@ -128,6 +129,8 @@ class RunState:
         self.created = True
         self.manifest_digest = payload["manifest_digest"]
         self.binding = dict(payload["binding"])
+        mapping = payload.get("input_mapping")
+        self.input_mapping = dict(mapping) if isinstance(mapping, Mapping) else None
         self.nodes = {
             node_id: NodeState(node_id=node_id) for node_id in self.dag.nodes
         }
