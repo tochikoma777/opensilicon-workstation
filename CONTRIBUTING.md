@@ -1,7 +1,7 @@
 # 贡献指南
 
 > **文件名**：CONTRIBUTING.md（固定，不带版本号）
-> **当前版本**：v0.3 · **对应 tag**：`—` · **生成日期**：2026-12-18
+> **当前版本**：v0.4 · **对应 tag**：`v0.1.0-m0` · **生成日期**：2026-12-20
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么参与、提交规范是什么
@@ -13,8 +13,8 @@
 |---|---|
 | 运行链路 | 100% 免费/开源工具与库；项目本体 Apache-2.0 |
 | 资源基线 | 见《决策台账》D11 与《设计方案》§9（设计预算，非实测；M0 实测后公示）；普通笔记本可跑 |
-| 本地依赖（启动包骨架） | Python 3 + pytest；无重依赖 |
-| 版本锁 | 工具固定 commit 与镜像 digest：**未获得 + 原因：工具链尚未接入**，M0 实测后回填；PDK 由 volare 按锁定 digest 在用户侧拉取 |
+| 本地依赖（M0） | Python 3.13 + `requirements.lock.txt`；Node 18+ 构建前端；Docker；Sky130A PDK（`python -m ci.fetch_pdk`） |
+| 版本锁 | LibreLane `v0.1.0-m0` 镜像 `sha256:167734...`、PDK volare `8afc834...`；详见 `docs/licenses.md` |
 | LLM | 本地开源权重 + vLLM/Ollama 为零费用零外联路径；商业 API 由贡献者自行承担并需明确数据去向 |
 
 ## 运行与测试
@@ -27,9 +27,14 @@ python -m pytest tests/test_doc_headers.py -q                            # 单�
 python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q  # 单个测试用例
 python tests/smoke_bootstrap.py                                          # 冒烟 / 启动包文档校验
 python -m pytest tests/test_stage_review_gate.py -q                      # 定稿审查门禁
+python -m ci.license_check --json                                        # 许可/版本锁检查
+python -m ci.fetch_pdk --pdk-root pdk                                    # 拉取锁定 Sky130A
+python -m ci.run_daily_r2 --base m0-local --pdk-root pdk --threads 4     # 真实双跑与证据
+python -m osw.cli doctor runs/m0/m0-pass-r1/run_manifest.json --pdk-root pdk --threads 4
+python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4
 ```
 
-真实实验（真实运行证据）：未获得 + 原因：阶段 1（M0 地基）尚未开始，OSW 本体未实现；目标为锚点 demo `uart_apb` 在 SKY130A 上手工驱动出 GDS，并由 CI 每日产出 `evidence.json`。
+真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`。
 
 ## 门禁
 

@@ -1,7 +1,7 @@
 # OpenSilicon Workstation（OSW）
 
 > **文件名**：README.md（固定，不带版本号）
-> **当前版本**：v0.4 · **对应 tag**：`—` · **生成日期**：2026-12-18
+> **当前版本**：v0.5 · **对应 tag**：`v0.1.0-m0` · **生成日期**：2026-12-20
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` · `docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么安装、怎么跑、怎么贡献
@@ -19,21 +19,25 @@
 
 ## 五分钟上手
 
-> 项目处于阶段 0 文档定稿（进行中），OSW 本体未实现。以下为启动包骨架内**当前真实可跑**的零重依赖命令，在项目根目录执行：
+> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`），含真实 `uart_apb` × SKY130A 流程与 R2 证据包。核心实现见 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`。以下命令在项目根目录执行，推荐先激活 `.venv`：
 
 ```bash
-python -m pip install pytest                                      # 安装测试依赖
-python -m pytest tests/ -q                                       # 全部文档头单测
-python -m pytest tests/test_doc_headers.py -q                    # 单个测试文件
-python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q  # 单个测试用例
-python tests/smoke_bootstrap.py                                  # 启动包冒烟：交付件路径与行数（非空证据）
+python -m pip install --constraint requirements.lock.txt -e '.[test]'   # 锁定依赖
+python -m pytest tests/ -q                                              # 全部测试（当前 163 passed）
+python tests/smoke_bootstrap.py                                         # 启动包冒烟
+python -m ci.license_check --json                                       # 许可证/版本锁检查
+python -m ci.fetch_pdk --pdk-root pdk                                   # 拉取并校验 Sky130A
+python -m ci.run_daily_r2 --base daily --pdk-root pdk --threads 4       # 同条件真实双跑 + 证据
+OSW_THREADS=4 python -m osw.cli doctor runs/m0/m0-pass-r1/run_manifest.json --pdk-root pdk --threads 4
+OSW_THREADS=4 python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4
+npm --prefix web/frontend run build                                     # 前端生产构建
 ```
 
 随后按顺序读：`docs/状态.md`（现在到哪）→ `docs/参考/原始需求.md`（我要什么）→ `docs/设计方案.md`（系统长什么样）→ `docs/执行手册.md`（怎么干活）。开工与收尾只用 `/start` 与 `/end`。
 
 ## 跑真实实验
 
-未获得 + 原因：阶段 1（M0 地基）尚未开始，`osw doctor` / `osw reproduce` / `docker compose up` 均为《设计方案》中的设计命令，尚无实现，不在此给出不可运行的命令。首个可跑实验的目标为锚点 demo `uart_apb`（约 3–6k 门，SKY130A，手工驱动出 GDS）。
+已获得真实 M0 运行证据（2026-12-20）：`demo/uart_apb` × SKY130A 两轮 LibreLane 3.0.17 容器化运行，GDS/DRC=0/LVS MATCH/STA/geometry_digest 已生成；证据包位于 `evidence/m0-pass-r1-*`、`evidence/m0-pass-r2-*`，复算 `python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4`。`docker compose up` 仍未实现（M3）；不在此给出不可运行的命令。
 
 ## 实测结果
 
@@ -105,7 +109,7 @@ python tests/smoke_bootstrap.py                                  # 启动包冒�
 | 文档版本 ↔ 代码 tag | `docs/文档维护日志.md` |
 | 在这个仓库里干活守什么 | `CODEBUDDY.md` |
 | 现在到哪、下一步 | `docs/状态.md` |
-| 这一阶段做什么 | `docs/任务卡/任务卡-阶段1-M0地基.md` |
+| 这一阶段做什么 | `docs/任务卡/任务卡-阶段2-M1规格与生成.md` |
 | 人怎么参与、提交规范 | `CONTRIBUTING.md` |
 | 每个 tag 交付了什么 | `CHANGELOG.md` |
 | 这一阶段交付了什么 | `docs/记录/验收报告/README.md` |

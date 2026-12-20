@@ -3,7 +3,7 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.3 · **对应 tag**：`—` · **生成日期**：2026-12-18
+> **当前版本**：v0.5 · **对应 tag**：`v0.1.0-m0` · **生成日期**：2026-12-20
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
@@ -14,6 +14,8 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 |---|---|
 | 恢复状态并开工 | `/start` |
 | 阶段收尾 | `/end` |
+| 环境漂移检查（M0，已实现） | `OSW_THREADS=4 .venv/bin/osw doctor runs/m0/m0-pass-r1/run_manifest.json --pdk-root pdk --threads 4` |
+| 复算判定（M0，已实现） | `OSW_THREADS=4 .venv/bin/osw reproduce m0-pass-r1 --pdk-root pdk --threads 4` |
 | 安装测试依赖 | `python -m pip install pytest` |
 | 跑全部测试 | `python -m pytest tests/ -q` |
 | 跑单个测试文件 | `python -m pytest tests/test_doc_headers.py -q` |
@@ -21,12 +23,12 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | 冒烟 / 启动包文档校验 | `python tests/smoke_bootstrap.py` |
 | 跑审查门禁 | `python -m pytest tests/test_stage_review_gate.py -q` |
 
-> 以上为启动包骨架内真实可跑的命令；`osw doctor` / `osw reproduce` / `docker compose up` 是《设计方案》中的设计命令，尚未实现，不得当作可跑命令引用。
-> 当前无构建或 lint 命令；PR CI 使用 Python 3.13，仅安装 pytest，并运行上述单测与冒烟脚本。
+> 上表 `osw doctor` / `osw reproduce` 已在阶段 1 M0 实现；`docker compose up` 仍是设计命令，未实现，不得当作可跑命令引用。
+> 当前无构建或 lint 命令；前端构建用 `npm --prefix web/frontend run build`；PR CI 使用 Python 3.13，仅安装锁定依赖并运行单测与冒烟脚本。
 
 ## 1. 这个仓库是什么
 
-> 当前仓库仅包含文档体系、文档测试、冒烟脚本与最小 CI；下述 L0~L5、三契约和模块目录均为目标设计，尚未实现。
+> 阶段 1（M0）已实现 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`、`pdk_configs/`、`deploy/`；`agents/`、完整 9 屏 UI、FixLoop 回边、IHP full-chip 与 `docker compose up` 仍未实现（M1~M3）。
 
 OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源 LLM 的人机协同数字芯片开发工作站；输入功能需求，产出开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的完整 GDSII；全流程状态、日志、审查、迭代、证据与交互在 Web UI 完成。
 
@@ -96,6 +98,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `docs/状态.md` | 现在到哪、下一步、去哪找 | Agent |
 | `docs/任务卡/` | 这一阶段做什么、做到什么算完 | Agent（收尾时写下一张） |
 | `docs/记录/` | 数据源手册 / 开发日志 / 成本预算 / 经验固化 / 功能总览 / 验收报告 | Agent（占位等真实数据） |
+| `docs/记录/变更溯源.md` | 本轮改动来源、真实性证据、正优化判定与裁决状态 | Agent |
 | `docs/参考/协作规程.md`、`输出规范.md`、`经验库/` | 负责人提供的通用输入，只读继承 | 负责人（只读）；经验库按章节查，禁止全读；与现行文件冲突时以现行文件为准 |
 | `README.md` / `CONTRIBUTING.md` / `CHANGELOG.md` | 人读入口、提交规范、tag 交付记录 | Agent |
 | `.codebuddy/commands/` | 恢复与收尾唯一入口，`/init` 不重写该目录 | Agent |
@@ -104,6 +107,6 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 ## 7. 空态登记
 
-- `—`：代码 tag · 业务功能测试与覆盖率 · 本项目实测数据 · 阶段 `/end` 验收报告（启动包验收报告已存在）· 成本账单。
-- 可跑的测试仅有启动包骨架：`tests/test_doc_headers.py`（文档头八要素）、`tests/smoke_bootstrap.py`（启动包文件与行数，非空证据）；`.github/workflows/pr-smoke.yml` 跑单测 + 冒烟 + 文档校验，PR 不装重依赖。
+- `—`：代码 tag 已产生 `v0.1.0-m0` · 业务签核覆盖率 · 噪声阈值 T（延后 M2）· 本项目实测数据已回填部分，未测项仍留空 · 后续阶段 `/end` 验收报告（阶段 -1/0/1 已归档）· 成本账单。
+- 可跑测试包括 M0 契约、状态机、Adapter、沙箱、CLI、UI 投影、证据/许可/M0 流程测试及启动包骨架测试；`.github/workflows/pr-smoke.yml` 跑全部单测 + 门禁 + 冒烟，`.github/workflows/daily-r2.yml` 跑每日 R2/证据（远端定时运行尚未观测）。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。
