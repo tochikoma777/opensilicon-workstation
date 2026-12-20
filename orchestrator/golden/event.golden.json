@@ -1,0 +1,15 @@
+{
+  "event_id": "evt-golden-001",
+  "run_id": "run-golden-001",
+  "run_seq": 1,
+  "node_id": null,
+  "ts": "2026-12-20T00:00:01Z",
+  "actor": "system",
+  "type": "RunRequested",
+  "schema_version": "1.0",
+  "payload": {
+    "manifest_digest": "dbf71705ebd12a79d2b76e0b1bfddec9e6550968886b3969f64a6badfc54a4f8"
+  },
+  "payload_hash": "3f9434c7c2881f345359e4fc6c61ae4cf705947fd8453c9b0a8db4204c72be13",
+  "trace_id": "trace-golden-001"
+}

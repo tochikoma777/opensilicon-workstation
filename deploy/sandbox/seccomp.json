@@ -1,0 +1,45 @@
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "defaultErrnoRet": 1,
+  "architectures": ["SCMP_ARCH_X86_64"],
+  "syscalls": [
+    {
+      "names": [
+        "read", "write", "close", "fstat", "lstat", "newfstatat", "stat", "statx",
+        "poll", "ppoll", "lseek", "mmap", "mprotect", "munmap", "brk", "mremap",
+        "msync", "mincore", "madvise", "rt_sigaction", "rt_sigprocmask", "rt_sigreturn",
+        "ioctl", "pread64", "pwrite64", "readv", "writev", "access", "faccessat",
+        "faccessat2", "pipe", "pipe2", "select", "pselect6", "sched_yield", "dup",
+        "dup2", "dup3", "pause", "nanosleep", "getitimer", "alarm", "setitimer",
+        "getpid", "getppid", "gettid", "getuid", "geteuid", "getgid", "getegid",
+        "setuid", "setgid", "setgroups", "getgroups", "getpgrp", "setpgid", "setsid",
+        "getpriority", "setpriority", "readlink", "readlinkat", "getcwd", "chdir",
+        "fchdir", "fcntl", "flock", "fsync", "fdatasync", "truncate", "ftruncate",
+        "getdents", "getdents64", "rename", "renameat", "renameat2", "mkdir",
+        "mkdirat", "rmdir", "creat", "link", "linkat", "unlink", "unlinkat", "symlink",
+        "symlinkat", "chmod", "fchmod", "fchmodat", "chown", "fchown", "fchownat",
+        "lchown", "umask", "utimensat", "fallocate", "copy_file_range", "sendfile",
+        "socket", "connect", "accept", "accept4", "bind", "listen", "getsockname",
+        "getpeername", "socketpair", "setsockopt", "getsockopt", "shutdown", "sendto",
+        "recvfrom", "sendmsg", "recvmsg", "clone", "clone3", "fork", "vfork", "execve",
+        "exit", "exit_group", "wait4", "waitid", "kill", "tkill", "tgkill", "uname",
+        "semget", "semop", "semctl", "shmget", "shmat", "shmctl", "shmdt", "msgget",
+        "msgsnd", "msgrcv", "msgctl", "gettimeofday", "getrlimit", "setrlimit",
+        "prlimit64", "getrusage", "sysinfo", "times", "prctl", "arch_prctl", "sync",
+        "syncfs", "readahead", "set_tid_address", "restart_syscall", "futex",
+        "set_robust_list", "get_robust_list", "sched_setaffinity", "sched_getaffinity",
+        "sched_getparam", "sched_setscheduler", "sched_getscheduler",
+        "sched_get_priority_max", "sched_get_priority_min", "sched_rr_get_interval",
+        "mlock", "munlock", "mlockall", "munlockall", "personality", "epoll_create",
+        "epoll_create1", "epoll_ctl", "epoll_wait", "epoll_pwait", "epoll_pwait2",
+        "signalfd", "signalfd4", "timerfd_create", "timerfd_settime", "timerfd_gettime",
+        "eventfd", "eventfd2", "inotify_init", "inotify_init1", "inotify_add_watch",
+        "inotify_rm_watch", "timer_create", "timer_settime", "timer_gettime",
+        "timer_getoverrun", "timer_delete", "clock_settime", "clock_gettime",
+        "clock_getres", "clock_nanosleep", "close_range", "openat", "openat2",
+        "getrandom", "memfd_create", "rseq", "fstatfs", "statfs", "pidfd_open"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    }
+  ]
+}

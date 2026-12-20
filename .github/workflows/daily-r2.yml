@@ -1,0 +1,49 @@
+name: daily-r2
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  r2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install locked Python dependencies
+        run: python -m pip install --constraint requirements.lock.txt -e '.[test]'
+      - name: Fetch and verify Sky130 PDK
+        run: python -m ci.fetch_pdk --pdk-root pdk
+      - name: Pull immutable LibreLane image
+        run: docker pull ghcr.io/librelane/librelane@sha256:167734dabec865e037755eb8af8d86970938c8e21e22e47eb99ac794cc13164e
+      - name: Run same-condition double flow and build evidence
+        id: r2
+        env:
+          OSW_THREADS: "4"
+        run: |
+          python -m ci.run_daily_r2 \
+            --base "daily-${GITHUB_RUN_ID}" \
+            --pdk-root pdk \
+            --db runs/events.sqlite3 \
+            --threads 4 \
+            --summary evidence/daily-summary.json \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Upload evidence run 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.r2.outputs.artifact_name_1 }}
+          path: ${{ steps.r2.outputs.bundle_dir_1 }}
+      - name: Upload evidence run 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.r2.outputs.artifact_name_2 }}
+          path: ${{ steps.r2.outputs.bundle_dir_2 }}
+      - name: Upload R2 summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-r2-summary-${{ github.run_id }}
+          path: evidence/daily-summary.json

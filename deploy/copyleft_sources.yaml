@@ -1,0 +1,62 @@
+schema_version: "1.0"
+image: ghcr.io/librelane/librelane@sha256:167734dabec865e037755eb8af8d86970938c8e21e22e47eb99ac794cc13164e
+build_recipe:
+  repository: https://github.com/librelane/librelane
+  commit: 64ef80802d3d189b476636d2a6b17888c03304ee
+  tag: "3.0.17"
+  tool_versions_asset: https://github.com/librelane/librelane/releases/download/3.0.17/tool_versions.txt
+  tool_versions_sha256: 41ade13f64bd921504ac7c94ee85ae03f378852d9fad74714de9b5266bc9d503
+source_notice: >-
+  OSW does not redistribute the LibreLane container image or its binaries in this
+  repository. Users pull the immutable image digest above. Corresponding source
+  for each component is available at the upstream URL below; patch revisions
+  ("+1 patches", "+2 patches") are part of the LibreLane 3.0.17 Nix build recipe
+  at the pinned commit.
+components:
+  opensta:
+    version: "857316ff001b2a8dbbdc5996944d08a6d38c87ab"
+    license: GPL-3.0-only
+    source: https://github.com/parallaxsw/OpenSTA/tree/857316ff001b2a8dbbdc5996944d08a6d38c87ab
+    copyleft: true
+    patches: "+2 patches in LibreLane 3.0.17 build recipe"
+  klayout:
+    version: "0.30.7"
+    license: GPL-2.0-only
+    source: https://github.com/KLayout/klayout/tree/v0.30.7
+    copyleft: true
+    patches: "+2 patches in LibreLane 3.0.17 build recipe"
+  iverilog:
+    version: "db82380cecf9943fcc397818e6899b7146442127"
+    license: GPL-2.0-or-later
+    source: https://github.com/steveicarus/iverilog/tree/db82380cecf9943fcc397818e6899b7146442127
+    copyleft: true
+    patches: "none listed in tool_versions.txt"
+  verilator:
+    version: "v5.044"
+    license: LGPL-3.0-only OR Artistic-2.0
+    source: https://github.com/verilator/verilator/tree/v5.044
+    copyleft: true
+    patches: "none listed in tool_versions.txt"
+  openroad:
+    version: "dcf36133a369abc8f3c5e5738cd4d82e4903c0e0"
+    license: BSD-3-Clause
+    source: https://github.com/The-OpenROAD-Project/OpenROAD/tree/dcf36133a369abc8f3c5e5738cd4d82e4903c0e0
+    copyleft: false
+    patches: "+1 patch in LibreLane 3.0.17 build recipe"
+  yosys:
+    version: "0.62"
+    license: ISC
+    source: https://github.com/YosysHQ/yosys/tree/0.62
+    copyleft: false
+  magic:
+    version: "8.3.623"
+    license: LicenseRef-Magic-Permissive
+    source: https://github.com/RTimothyEdwards/magic/tree/8.3.623
+    copyleft: false
+    patches: "+1 patch in LibreLane 3.0.17 build recipe"
+    note: "UC Berkeley permissive license; SPDX NOASSERTION. Verify repository LICENSE before redistribution."
+  netgen:
+    version: "1.5.316"
+    license: MIT
+    source: https://github.com/RTimothyEdwards/netgen/tree/1.5.316
+    copyleft: false

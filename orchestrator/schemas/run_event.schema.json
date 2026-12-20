@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://osw.local/schemas/run_event.schema.json",
+  "title": "RunEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "run_id",
+    "run_seq",
+    "node_id",
+    "ts",
+    "actor",
+    "type",
+    "schema_version",
+    "payload",
+    "payload_hash",
+    "trace_id"
+  ],
+  "properties": {
+    "event_id": {"type": "string", "minLength": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "run_seq": {"type": "integer", "minimum": 1},
+    "node_id": {"type": ["string", "null"], "minLength": 1},
+    "ts": {"type": "string", "format": "date-time"},
+    "actor": {"type": "string", "minLength": 1},
+    "type": {
+      "type": "string",
+      "enum": [
+        "RunRequested",
+        "RunStarted",
+        "RunPaused",
+        "RunCancelled",
+        "NodeScheduled",
+        "NodeStarted",
+        "NodeProgress",
+        "NodeFinished",
+        "NodeFailed",
+        "NodeStaled",
+        "StageExecutionIntent",
+        "StageExecutionResult",
+        "ArtifactPublished",
+        "MetricRecorded",
+        "CriterionEvaluated",
+        "GateOpened",
+        "ReviewCommented",
+        "ApprovalGranted",
+        "ChangesRequested",
+        "ApprovalExpired",
+        "AgentContextBuilt",
+        "ModelInvoked",
+        "ToolCalled",
+        "SchemaValidated",
+        "MemoryUsed",
+        "ContextTrimmed",
+        "FixLoopIterationStarted",
+        "BackEdgeTriggered",
+        "NoiseSuppressed",
+        "NoiseProfileUpdated",
+        "DiagnosisCompleted",
+        "EvidenceBundleExported",
+        "ReproduceRequested"
+      ]
+    },
+    "schema_version": {"const": "1.0"},
+    "payload": {"type": "object"},
+    "payload_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "trace_id": {"type": "string", "minLength": 1}
+  }
+}

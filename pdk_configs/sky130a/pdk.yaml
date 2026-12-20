@@ -1,0 +1,7 @@
+id: sky130a
+family: sky130
+variant: sky130A
+source: https://github.com/chipfoundry/volare/releases/tag/sky130-8afc8346a57fe1ab7934ba5a6056ea8b43078e71
+volare_digest: 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
+digest: 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
+# The downloadable release assets are verified against GitHub release sha256 digests.

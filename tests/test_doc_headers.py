@@ -58,9 +58,10 @@ def test_doc_header_has_eight_fields(rel):
 
 
 @pytest.mark.parametrize("rel", DOCS)
-def test_tag_is_empty_at_bootstrap(rel):
+def test_tag_header_non_empty(rel):
     text = (ROOT / rel).read_text(encoding="utf-8")
-    assert "**对应 tag**：`—`" in text, f"{rel} 启动阶段对应 tag 应为空态 `—`"
+    match = re.search(r"\*\*对应 tag\*\*：`([^`]+)`", text)
+    assert match and match.group(1), f"{rel} 文档头对应 tag 缺失"
 
 
 def test_maintenance_log_registers_all_docs():

@@ -1,0 +1,90 @@
+schema_version: "1.0"
+allowed_licenses:
+  - MIT
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - ISC
+  - MPL-2.0
+  - PSF-2.0
+  - CC-BY-4.0
+  - GPL-2.0-only
+  - GPL-2.0-or-later
+  - GPL-3.0-only
+  - LGPL-3.0-only
+  - Artistic-2.0
+  - LicenseRef-Magic-Permissive
+license_overrides:
+  pcpp: BSD-3-Clause
+python_packages:
+  annotated-types: "0.8.0"
+  anyio: "4.16.0"
+  attrs: "26.1.0"
+  certifi: "2026.11.20"
+  click: "8.5.1"
+  fastapi: "0.116.1"
+  h11: "0.16.0"
+  httpcore: "1.0.9"
+  httpx: "0.28.1"
+  idna: "3.22"
+  iniconfig: "2.3.1"
+  jsonschema: "4.25.1"
+  jsonschema-specifications: "2025.9.1"
+  markdown-it-py: "4.4.0"
+  mdurl: "0.1.2"
+  packaging: "26.4"
+  pcpp: "1.30"
+  pluggy: "1.7.0"
+  pydantic: "2.14.4"
+  pydantic-core: "2.50.5"
+  pygments: "2.21.0"
+  pytest: "9.2.0"
+  pyyaml: "6.0.2"
+  referencing: "0.37.0"
+  rich: "13.9.4"
+  rpds-py: "2026.9.1"
+  starlette: "0.47.3"
+  typing-extensions: "4.16.0"
+  typing-inspection: "0.4.5"
+  uvicorn: "0.35.0"
+  volare: "0.20.6"
+  zstandard: "0.26.0"
+node_packages:
+  react: "18.3.1"
+  react-dom: "18.3.1"
+  typescript: "5.7.3"
+  vite: "6.0.7"
+  "@vitejs/plugin-react": "4.3.4"
+  "@types/react": "18.3.18"
+  "@types/react-dom": "18.3.5"
+eda:
+  librelane:
+    version: "3.0.17"
+    commit: "64ef80802d3d189b476636d2a6b17888c03304ee"
+    license: Apache-2.0
+  sky130a:
+    version: "8afc8346a57fe1ab7934ba5a6056ea8b43078e71"
+    license: Apache-2.0
+  yosys:
+    license: ISC
+  openroad:
+    license: BSD-3-Clause
+  opensta:
+    license: GPL-3.0-only
+  klayout:
+    license: GPL-2.0-only
+  magic:
+    license: LicenseRef-Magic-Permissive
+  netgen:
+    license: MIT
+  verilator:
+    license: "LGPL-3.0-only OR Artistic-2.0"
+  iverilog:
+    license: GPL-2.0-or-later
+  cocotb:
+    license: BSD-3-Clause
+  yosys-slang:
+    license: Apache-2.0
+  volare:
+    version: "0.20.6"
+    license: Apache-2.0

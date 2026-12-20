@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opensilicon-workstation"
+version = "0.0.0"
+description = "Open-source, evidence-first digital chip development workstation"
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+dependencies = [
+    "jsonschema==4.25.1",
+    "PyYAML==6.0.2",
+    "fastapi==0.116.1",
+    "uvicorn==0.35.0",
+    "httpx==0.28.1",
+    "volare==0.20.6",
+    "zstandard==0.26.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0"]
+
+[project.scripts]
+osw = "osw.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["osw*", "orchestrator*", "adapters*", "web*", "ci*"]
+exclude = ["tests*", "web.frontend*"]
+
+[tool.setuptools.package-data]
+orchestrator = ["schemas/*.json", "golden/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

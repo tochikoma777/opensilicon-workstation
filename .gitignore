@@ -3,12 +3,14 @@
 venv/
 node_modules/
 runs/
+evidence/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .coverage
 dist/
 build/
+*.egg-info/
 
 # 归档目录：归档已完成任务卡与阶段审计中间产物，不入库；删除需确认
 tmp/
@@ -18,6 +20,7 @@ tmp/
 *.key
 *.pem
 secrets/
+pdk/
 
 # 项目根只读原件与本流程文档（输入件纪律 / §3A.11：不入库，永久只读）
 原始需求-版本1.md

@@ -1,0 +1,79 @@
+name: librelane
+version_pin: "3.0.17"
+image_digest: "sha256:167734dabec865e037755eb8af8d86970938c8e21e22e47eb99ac794cc13164e"
+deterministic: false
+determinism_notes: "未获得 + 原因：尚未在固定输入下实测指标漂移；固定线程数不是确定性保证"
+inputs: [config_yaml, verilog_files, pdk_root]
+outputs: [gds, def, netlist, reports, logs, metrics]
+metrics: [area_um2, wns_ns, drc_violations, lvs_match, instance_count]
+metric_schema:
+  area_um2:
+    unit: um2
+    direction: lower_is_better
+    threshold: null
+    baseline: true
+    noise_profile: true
+  wns_ns:
+    unit: ns
+    direction: higher_is_better
+    threshold: 0.0
+    baseline: true
+    noise_profile: true
+  drc_violations:
+    unit: count
+    direction: lower_is_better
+    threshold: 0
+    baseline: true
+    noise_profile: false
+  lvs_match:
+    unit: bool
+    direction: equal
+    threshold: true
+    baseline: true
+    noise_profile: false
+  instance_count:
+    unit: count
+    direction: lower_is_better
+    threshold: null
+    baseline: true
+    noise_profile: true
+log_parser: librelane_log_parser
+progress_anchors:
+  - "Starting"
+  - "Verilator\\.Lint"
+  - "Yosys\\.Synthesis"
+  - "OpenROAD\\.GlobalPlacement"
+  - "OpenROAD\\.CTS"
+  - "OpenROAD\\.DetailedRouting"
+  - "Magic\\.StreamOut"
+  - "Magic\\.DRC"
+  - "Netgen\\.LVS"
+  - "Flow complete\\."
+exit_criteria: "drc_violations == 0 && lvs_match == true && wns_ns >= 0.0"
+run:
+  - "librelane"
+  - "--manual-pdk"
+  - "--pdk-root"
+  - "${PDK_ROOT}"
+  - "--jobs"
+  - "${THREADS}"
+  - "--hide-progress-bar"
+  - "--run-tag"
+  - "${RUN_TAG}"
+  - "${CONFIG}"
+timeout_min: 30
+resources:
+  cpu: 4
+  mem_gb: 8
+sandbox:
+  seccomp_profile: deploy/sandbox/seccomp.json
+  apparmor_profile: docker-default
+  pids_limit: 256
+  nofile_limit: 1024
+  tmpfs_size: 1g
+  env_allowlist: [HOME, LANG, LC_ALL]
+container:
+  runtime: docker
+  image: ghcr.io/librelane/librelane
+  workdir: /work
+  pdk_root: /pdk

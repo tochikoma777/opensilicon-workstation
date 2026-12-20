@@ -1,0 +1,184 @@
+"""FastAPI projection service; events remain the only source of truth."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from orchestrator.contracts import ContractError
+from orchestrator.event_store import EventStore
+from web.backend.projection import (
+    RunNotFoundError,
+    artifacts_projection,
+    events_projection,
+    flow_projection,
+    logs_projection,
+)
+
+
+def create_app(db_path: Path | str = "runs/events.sqlite3") -> FastAPI:
+    app = FastAPI(title="OpenSilicon Workstation", version="0.0.0")
+    app.state.db_path = str(db_path)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(RunNotFoundError)
+    async def run_not_found(_request, exc: RunNotFoundError) -> JSONResponse:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "RUN_NOT_FOUND",
+                "message": str(exc),
+                "detail": {"run_id": exc.run_id, "fix": "Create or select an existing Run"},
+            },
+        )
+
+    @app.exception_handler(ContractError)
+    async def contract_error(_request, exc: ContractError) -> JSONResponse:
+        return JSONResponse(status_code=400, content=exc.as_dict())
+
+    def require_store() -> EventStore:
+        path = Path(app.state.db_path)
+        if not path.is_file():
+            raise RunNotFoundError("unknown")
+        return EventStore(path)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/api/v1/runs/{run_id}/flow")
+    def get_flow(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return flow_projection(store, run_id)
+
+    @app.get("/api/v1/runs/{run_id}/logs")
+    def get_logs(
+        run_id: str,
+        last_seq: int = Query(0, ge=0),
+        node_id: str | None = None,
+        level: str | None = None,
+    ) -> dict[str, Any]:
+        with require_store() as store:
+            return logs_projection(
+                store,
+                run_id,
+                last_seq=last_seq,
+                node_id=node_id,
+                level=level,
+            )
+
+    @app.get("/api/v1/runs/{run_id}/events")
+    def get_events(
+        run_id: str, last_seq: int = Query(0, ge=0)
+    ) -> dict[str, Any]:
+        with require_store() as store:
+            return events_projection(store, run_id, last_seq=last_seq)
+
+    @app.get("/api/v1/runs/{run_id}/artifacts")
+    def get_artifacts(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return artifacts_projection(store, run_id)
+
+    @app.get("/api/v1/runs/{run_id}/stream")
+    def stream_events(
+        run_id: str, last_seq: int = Query(0, ge=0)
+    ) -> StreamingResponse:
+        with require_store() as store:
+            payload = events_projection(store, run_id, last_seq=last_seq)
+        events = payload["events"]
+
+        def event_stream():
+            yield ": osw-sse-replay\n\n"
+            for event in events:
+                yield (
+                    f"id: {event['run_seq']}\n"
+                    "event: run_event\n"
+                    f"data: {json.dumps(event, ensure_ascii=False, separators=(',', ':'))}\n\n"
+                )
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.websocket("/ws/runs/{run_id}")
+    async def run_websocket(websocket: WebSocket, run_id: str) -> None:
+        await websocket.accept()
+        try:
+            last_seq = int(websocket.query_params.get("last_seq", "0"))
+        except ValueError:
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "code": "INVALID_LAST_SEQ",
+                    "message": "last_seq must be a non-negative integer",
+                }
+            )
+            await websocket.close(code=4400)
+            return
+        try:
+            with require_store() as store:
+                initial = events_projection(store, run_id, last_seq=last_seq)
+                await websocket.send_json(
+                    {
+                        "type": "replay",
+                        "last_seq": last_seq,
+                        "latest_seq": initial["latest_seq"],
+                        "events": initial["events"],
+                    }
+                )
+                last_seq = initial["latest_seq"]
+                while True:
+                    try:
+                        message = await asyncio.wait_for(
+                            websocket.receive_json(), timeout=0.2
+                        )
+                        requested = message.get("last_seq")
+                        if isinstance(requested, int) and requested >= 0:
+                            replay = events_projection(store, run_id, last_seq=requested)
+                            await websocket.send_json(
+                                {
+                                    "type": "replay",
+                                    "last_seq": requested,
+                                    "latest_seq": replay["latest_seq"],
+                                    "events": replay["events"],
+                                }
+                            )
+                            last_seq = replay["latest_seq"]
+                    except asyncio.TimeoutError:
+                        fresh = events_projection(store, run_id, last_seq=last_seq)
+                        for event in fresh["events"]:
+                            await websocket.send_json({"type": "event", "event": event})
+                        last_seq = fresh["latest_seq"]
+        except WebSocketDisconnect:
+            return
+        except RunNotFoundError as exc:
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "code": "RUN_NOT_FOUND",
+                    "message": str(exc),
+                }
+            )
+            await websocket.close(code=4404)
+
+    dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+    if dist.is_dir():
+        app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+    return app
+
+
+app = create_app()

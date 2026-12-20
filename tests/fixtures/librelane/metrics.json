@@ -1,0 +1,7 @@
+{
+  "design__area": 1234.5,
+  "design__instance__count": 42,
+  "timing__setup__wns": 0.125,
+  "manufacturing__drc__errors": 0,
+  "manufacturing__lvs__match": "MATCH"
+}

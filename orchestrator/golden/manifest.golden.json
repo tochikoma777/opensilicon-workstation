@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run-golden-001",
+  "manifest_digest": "dbf71705ebd12a79d2b76e0b1bfddec9e6550968886b3969f64a6badfc54a4f8",
+  "input_snapshot": {
+    "source_digests": [
+      {
+        "path_or_uri": "demo/uart_apb/spec.md",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "resolved_config": {
+      "pdk": "sky130a",
+      "threads": 1
+    },
+    "dag_revision": "dag-v1",
+    "policy_revision": "policy-v1",
+    "pdk": {
+      "id": "sky130a",
+      "digest": "volare-sky130a-golden"
+    },
+    "tools": [
+      {
+        "name": "librelane",
+        "version_commit": "golden-commit",
+        "image_digest": "sha256:golden"
+      }
+    ],
+    "environment": {
+      "threads": 1,
+      "cpu_arch": "x86_64",
+      "build": "container",
+      "seed_set": [1, 2],
+      "env_allowlist": []
+    },
+    "llm": {
+      "mode": "disabled"
+    }
+  },
+  "parent_run_id": null,
+  "retry_of": null,
+  "approvals": [],
+  "reproduce_command": "osw reproduce run-golden-001",
+  "created_at": "2026-12-20T00:00:00Z"
+}

@@ -140,14 +140,19 @@ def test_commands_consistent_in_three_places(rel):
 @pytest.mark.parametrize("rel", DOCS)
 def test_doc_tag_and_header(rel):
     text = read(rel)
-    assert "**对应 tag**：`—`" in text, f"{rel} 对应 tag 不是空态"
+    tag_line = next((line for line in text.splitlines() if "**对应 tag**" in line), "")
+    assert "`" in tag_line and not tag_line.endswith("``"), f"{rel} 对应 tag 缺失"
     for field in HEADER_FIELDS:
         assert field in text, f"{rel} 文档头缺 {field}"
 
 
 def test_maintenance_log_registers_all_deliverables():
     log = read("docs/文档维护日志.md")
-    missing = [rel for rel in DOCS + [TRACE, GATE_SCRIPT, "docs/任务卡/任务卡-阶段1-M0地基.md"] if rel not in log]
+    cards = [
+        path.relative_to(ROOT).as_posix()
+        for path in sorted((ROOT / "docs/任务卡").glob("*.md"))
+    ]
+    missing = [rel for rel in DOCS + [TRACE, GATE_SCRIPT] + cards if rel not in log]
     assert not missing, f"维护日志未登记: {missing}"
 
 

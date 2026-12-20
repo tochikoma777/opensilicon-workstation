@@ -1,0 +1,100 @@
+{
+  "schema_version": "3.0",
+  "run_id": "run-golden-001",
+  "manifest_digest": "dbf71705ebd12a79d2b76e0b1bfddec9e6550968886b3969f64a6badfc54a4f8",
+  "self_evidence_level": "S2",
+  "reproducibility_level": "R2",
+  "pdk": {
+    "id": "sky130a",
+    "digest": "volare-sky130a-golden"
+  },
+  "tool_digests": {
+    "librelane": "sha256:golden"
+  },
+  "environment": {
+    "threads": 1,
+    "cpu_arch": "x86_64",
+    "build": "container",
+    "seed_set": [1, 2],
+    "dag_revision": "dag-v1"
+  },
+  "sim": {
+    "tests_passed": 10,
+    "tests_total": 10
+  },
+  "formal": {
+    "status": "SKIPPED",
+    "reason": "Formal layer is outside the M0 manual flow"
+  },
+  "sta": {
+    "met": true,
+    "wns": 0.01
+  },
+  "drc": {
+    "magic": 0,
+    "klayout": 0,
+    "antenna": 0
+  },
+  "lvs": {
+    "netgen": "MATCH",
+    "klayout": "MATCH"
+  },
+  "density": {
+    "within_window": true
+  },
+  "gds": {
+    "geometry_digest": "geom-golden",
+    "pad_ring": true
+  },
+  "xor": {
+    "magic_vs_klayout_difference_count": 0
+  },
+  "criteria": [
+    {
+      "id": "criterion-golden-001",
+      "expression": "drc.klayout == 0",
+      "result": "pass",
+      "noise_profile": null,
+      "evidence_refs": ["reports/drc.txt"]
+    }
+  ],
+  "reviews": [],
+  "claims": [
+    {
+      "statement": "Golden case is structurally valid",
+      "basis": "Contract schema and fixtures",
+      "verification": "validate_evidence",
+      "boundary": "No physical sign-off claim",
+      "evidence_refs": [
+        {
+          "uri": "reports/drc.txt",
+          "location": "line 1",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reproduce_command": "osw reproduce run-golden-001"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "gds",
+      "uri": "artifacts/uart_apb.gds",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "size": 1024,
+      "producer": "librelane",
+      "inputs": [],
+      "geometry_digest": "geom-golden"
+    }
+  ],
+  "generated_at": "2026-12-20T00:00:02Z",
+  "bundle": {
+    "index_html": {
+      "uri": "index.html",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "checksum_manifest": {
+      "uri": "SHA256SUMS",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  }
+}
