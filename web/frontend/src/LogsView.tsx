@@ -17,6 +17,28 @@ function mergeEntries(
   return [...bySeq.values()].sort((left, right) => left.run_seq - right.run_seq);
 }
 
+function logLevelKey(runId: string): string {
+  return `osw:logs:v1:${runId}`;
+}
+
+function loadLogLevel(runId: string): string {
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(logLevelKey(runId)) ?? "null",
+    ) as { version?: number; level?: string } | null;
+    if (
+      parsed?.version === 1 &&
+      parsed.level &&
+      ["all", "debug", "info", "warning", "error"].includes(parsed.level)
+    ) {
+      return parsed.level;
+    }
+  } catch {
+    // structurally incompatible state: drop
+  }
+  return "all";
+}
+
 export default function LogsView({ runId, refreshToken }: LogsViewProps) {
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [lastSeq, setLastSeq] = useState(0);
@@ -25,6 +47,23 @@ export default function LogsView({ runId, refreshToken }: LogsViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [socketState, setSocketState] = useState("disconnected");
   const lastSeqRef = useRef(0);
+  const retryTimer = useRef<number | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    setLevel(loadLogLevel(runId));
+  }, [runId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        logLevelKey(runId),
+        JSON.stringify({ version: 1, level }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [runId, level]);
 
   const catchUp = useCallback(async () => {
     try {
@@ -46,20 +85,33 @@ export default function LogsView({ runId, refreshToken }: LogsViewProps) {
     setLastSeq(0);
     setLatestSeq(0);
     lastSeqRef.current = 0;
-    const start = async () => {
-      await catchUp();
+    const connect = () => {
       if (!active) return;
-      socket = new WebSocket(runSocketUrl(runId, lastSeqRef.current));
-      socket.onopen = () => setSocketState("connected");
-      socket.onmessage = () => {
-        if (active) void catchUp();
-      };
-      socket.onerror = () => setSocketState("error");
-      socket.onclose = () => setSocketState("disconnected");
+      setSocketState("reconnecting");
+      void catchUp().then(() => {
+        if (!active) return;
+        socket = new WebSocket(runSocketUrl(runId, lastSeqRef.current));
+        socket.onopen = () => {
+          if (active) setSocketState("connected");
+        };
+        socket.onmessage = () => {
+          if (active) void catchUp();
+        };
+        socket.onerror = () => {
+          if (active) setSocketState("error");
+        };
+        socket.onclose = () => {
+          if (!active) return;
+          setSocketState("disconnected");
+          setRetryCount((value) => value + 1);
+          retryTimer.current = window.setTimeout(connect, 2000);
+        };
+      });
     };
-    void start();
+    void connect();
     return () => {
       active = false;
+      if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
       socket?.close();
     };
   }, [runId, refreshToken, catchUp]);
@@ -87,6 +139,7 @@ export default function LogsView({ runId, refreshToken }: LogsViewProps) {
         <span data-testid="last-seq">last_seq {lastSeq}</span>
         <span>latest_seq {latestSeq}</span>
         <span>ws {socketState}</span>
+        <span>retries {retryCount}</span>
         <button type="button" onClick={() => void catchUp()}>
           last_seq 补齐
         </button>

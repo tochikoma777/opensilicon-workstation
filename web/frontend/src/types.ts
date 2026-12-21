@@ -276,6 +276,182 @@ export interface SchemaValidationRecord {
   error: Record<string, unknown> | null;
 }
 
+export interface CompareMetric {
+  metric: string;
+  baseline: number | null;
+  current: number | null;
+  delta: number | null;
+  unit?: string | null;
+  threshold?: number | null;
+  direction: string;
+  result: string;
+  class: string;
+  noise_T: {
+    T_low: number;
+    T_high: number;
+    seed_set_ref?: string | null;
+  } | null;
+  comparison_allowed: boolean;
+  display_verdict: string;
+  reason?: string;
+}
+
+export interface CompareAttempt {
+  node_id: string;
+  attempt: number;
+  status: string | null;
+  metrics: Record<string, Record<string, unknown>>;
+}
+
+export interface CompareProjection {
+  run_id: string;
+  other_run_id: string | null;
+  mode: string;
+  stage: string | null;
+  comparable: boolean;
+  comparability: {
+    baseline: Record<string, unknown>;
+    current: Record<string, unknown>;
+    keys: string[];
+    note: string;
+  };
+  noise_profile: Record<string, unknown> | null;
+  T_calibrated: boolean;
+  better_worse_allowed: boolean;
+  forbidden_verdicts: string[];
+  metrics: CompareMetric[];
+  attempts: CompareAttempt[];
+  markdown: string;
+  latest_seq: number;
+}
+
+export interface DiagnosisSuggestedAction {
+  id: string;
+  label: string;
+  action: string;
+  params?: Record<string, unknown>;
+  requires_confirmation: boolean;
+}
+
+export interface DiagnosisRecord {
+  diagnosis_id: string;
+  stage: string;
+  level: string;
+  category: string;
+  summary: string;
+  error: string;
+  causes: Array<{ cause: string; probability: number }>;
+  steps: string[];
+  suggested_actions: DiagnosisSuggestedAction[];
+  log_tail: Array<{
+    message: string;
+    level: string;
+    node_id?: string | null;
+    run_seq?: number | null;
+  }>;
+  noise_context: {
+    within_noise: boolean;
+    conclusion: string;
+    primary_summary?: string;
+    T_source: Record<string, unknown>;
+    criteria?: Array<Record<string, unknown>>;
+  } | null;
+  recorded: boolean;
+  run_seq?: number | null;
+  ts?: string | null;
+}
+
+export interface DiagnosticsProjection {
+  run_id: string;
+  latest_seq: number;
+  diagnoses: DiagnosisRecord[];
+  failed_stages: string[];
+  error_anchors: Array<Record<string, unknown>>;
+  noise_profile: Record<string, unknown> | null;
+  suggested_actions_require_confirmation: boolean;
+}
+
+export interface LayoutLayer {
+  key: string;
+  layer: number | null;
+  datatype: number | null;
+  name: string;
+  source?: string;
+  visible: boolean;
+  transparent: boolean;
+  frame_color: string | null;
+  fill_color: string | null;
+  line_style: string | null;
+  origin: string;
+  overridden?: boolean;
+  overridden_origins?: string[];
+}
+
+export interface LayoutViolation {
+  rule_id: string;
+  severity: string;
+  layer: string;
+  cell_path: string | null;
+  geometry: Record<string, unknown>;
+  message: string;
+  tool: string;
+  run_id: string;
+  checksum: string | null;
+}
+
+export interface LayoutProjection {
+  run_id: string;
+  latest_seq: number;
+  status: string;
+  geometry_digest: string | null;
+  gds_uri: string | null;
+  layout_artifact: Record<string, unknown> | null;
+  layer_file: string | null;
+  layers: LayoutLayer[];
+  layer_precedence: string[];
+  drc: {
+    violations: LayoutViolation[];
+    count: number;
+    grouped_by_rule: Record<string, LayoutViolation[]>;
+    zoom_aggregation: string[];
+    view_presets: string[];
+  };
+  netlist: {
+    cells: Array<Record<string, unknown>>;
+    cross_reference_ready: boolean;
+    note: string;
+  };
+  tile_plan: {
+    lazy: boolean;
+    render_on_open_only: boolean;
+    trigger_stage: string;
+    cache_key: string | null;
+    cache_key_kind: string;
+    tile_size_um: number;
+    tile_url_template: string | null;
+    status: string;
+    first_open_progress: string | null;
+    attempts_available: number[];
+    attempt_selector: boolean;
+  };
+  renderer: {
+    authority: string;
+    adapter: string;
+    tool: string;
+    container_image: string;
+    image_digest: string;
+    wasm: { role: string; authoritative: boolean };
+    note: string;
+  };
+  coordinate_policy: {
+    unit: string;
+    storage: string;
+    pixel_persistence_forbidden: boolean;
+    note: string;
+  };
+  comparable_key: Record<string, unknown>;
+}
+
 export interface AgentProjection {
   run_id: string;
   latest_seq: number;

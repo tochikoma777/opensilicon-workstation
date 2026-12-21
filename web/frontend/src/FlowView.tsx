@@ -95,6 +95,7 @@ export default function FlowView({ flow, loading, error }: FlowViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const [paths, setPaths] = useState<EdgePath[]>([]);
+  const [viewMode, setViewMode] = useState<"full" | "grouped" | "mini">("full");
 
   const registerRef = (id: string, element: HTMLElement | null) => {
     nodeRefs.current[id] = element;
@@ -166,41 +167,115 @@ export default function FlowView({ flow, loading, error }: FlowViewProps) {
         <span>{gateCount} Gate</span>
         <span>{flow.back_edges.length} 回边</span>
         <span>latest_seq {flow.latest_seq}</span>
+        <button
+          type="button"
+          className={viewMode === "full" ? "active" : ""}
+          onClick={() => setViewMode("full")}
+        >
+          完整
+        </button>
+        <button
+          type="button"
+          className={viewMode === "grouped" ? "active" : ""}
+          onClick={() => setViewMode("grouped")}
+        >
+          分组视图
+        </button>
+        <button
+          type="button"
+          className={viewMode === "mini" ? "active" : ""}
+          onClick={() => setViewMode("mini")}
+        >
+          迷你视图
+        </button>
       </div>
-      <div className="flow-groups">
-        {flow.groups.map((group) => (
-          <div key={group.id} className={`group-pill group-${group.id}`}>
-            {group.label} · {group.range}
-          </div>
-        ))}
-      </div>
-      <div className="flow-canvas" ref={containerRef}>
-        <svg className="back-edges-overlay" aria-label="Controlled back edges">
-          {paths.map((path) => (
-            <path
-              key={path.id}
-              d={path.d}
-              data-edge-id={path.id}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeDasharray="6 5"
-            >
-              <title>{path.label}</title>
-            </path>
-          ))}
-        </svg>
-        <div className="flow-grid">
-          {visibleNodes.map((node) => (
-            <NodeCard
-              key={node.id}
-              node={node}
-              checkpoints={checkpointsByParent.get(node.id) ?? []}
-              registerRef={registerRef}
-            />
-          ))}
+      {viewMode === "mini" ? (
+        <div className="flow-mini">
+          {flow.groups.map((group) => {
+            const nodes = visibleNodes.filter((node) => node.group === group.id);
+            const active = nodes.filter((node) =>
+              ["RUNNING", "WAITING_REVIEW", "IN_REVIEW", "FAILED", "BLOCKED"].includes(
+                node.status,
+              ),
+            );
+            const pending = nodes.filter((node) =>
+              ["PENDING", "STALE"].includes(node.status),
+            ).length;
+            return (
+              <div key={group.id} className={`mini-group group-${group.id}`}>
+                <strong>{group.label}</strong>
+                <div className="mini-stats">
+                  活跃 {active.length} · 待办 {pending}
+                </div>
+                <div className="mini-active">
+                  {active.map((node) => `${node.id}:${node.status}`).join(" · ") || "—"}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="flow-groups">
+            {flow.groups.map((group) => (
+              <div key={group.id} className={`group-pill group-${group.id}`}>
+                {group.label} · {group.range}
+              </div>
+            ))}
+          </div>
+          <div className="flow-canvas" ref={containerRef}>
+            <svg className="back-edges-overlay" aria-label="Controlled back edges">
+              {paths.map((path) => (
+                <path
+                  key={path.id}
+                  d={path.d}
+                  data-edge-id={path.id}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeDasharray="6 5"
+                >
+                  <title>{path.label}</title>
+                </path>
+              ))}
+            </svg>
+            {viewMode === "grouped" ? (
+              <div className="flow-grouped-sections">
+                {flow.groups.map((group) => (
+                  <section key={group.id} className="flow-group-section">
+                    <h3>
+                      {group.label} · {group.range}
+                    </h3>
+                    <div className="flow-grid">
+                      {visibleNodes
+                        .filter((node) => node.group === group.id)
+                        .map((node) => (
+                          <NodeCard
+                            key={node.id}
+                            node={node}
+                            checkpoints={checkpointsByParent.get(node.id) ?? []}
+                            registerRef={registerRef}
+                          />
+                        ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <div className="flow-grid">
+                {visibleNodes.map((node) => (
+                  <NodeCard
+                    key={node.id}
+                    node={node}
+                    checkpoints={checkpointsByParent.get(node.id) ?? []}
+                    registerRef={registerRef}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
       <aside className="back-edge-list">
         <h3>回边（仅可视化）</h3>
         <p>{flow.back_edge_note}</p>

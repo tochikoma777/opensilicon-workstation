@@ -1,7 +1,10 @@
 import type {
   AgentProjection,
   ArtifactsResponse,
+  CompareProjection,
+  DiagnosticsProjection,
   FlowProjection,
+  LayoutProjection,
   LogsResponse,
   ReviewProjection,
 } from "./types";
@@ -68,6 +71,37 @@ export function submitReview(
 
 export function fetchAgent(runId: string): Promise<AgentProjection> {
   return getJson(`/api/v1/runs/${encodeURIComponent(runId)}/agent`);
+}
+
+export function fetchCompare(
+  runId: string,
+  otherRun: string | null,
+  nodeId: string | null,
+): Promise<CompareProjection> {
+  const query = new URLSearchParams();
+  if (otherRun && otherRun.trim()) query.set("other_run", otherRun.trim());
+  if (nodeId && nodeId.trim()) query.set("node_id", nodeId.trim());
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return getJson(`/api/v1/runs/${encodeURIComponent(runId)}/compare${suffix}`);
+}
+
+export function compareMarkdownUrl(
+  runId: string,
+  otherRun: string | null,
+  nodeId: string | null,
+): string {
+  const query = new URLSearchParams({ format: "markdown" });
+  if (otherRun && otherRun.trim()) query.set("other_run", otherRun.trim());
+  if (nodeId && nodeId.trim()) query.set("node_id", nodeId.trim());
+  return `/api/v1/runs/${encodeURIComponent(runId)}/compare?${query.toString()}`;
+}
+
+export function fetchDiagnostics(runId: string): Promise<DiagnosticsProjection> {
+  return getJson(`/api/v1/runs/${encodeURIComponent(runId)}/diagnostics`);
+}
+
+export function fetchLayout(runId: string): Promise<LayoutProjection> {
+  return getJson(`/api/v1/runs/${encodeURIComponent(runId)}/layout`);
 }
 
 export function runSocketUrl(runId: string, lastSeq: number): string {
