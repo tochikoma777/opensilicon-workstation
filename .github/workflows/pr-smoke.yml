@@ -16,7 +16,7 @@ jobs:
       # M1 起 PR 使用锁定依赖跑单测、门禁、冒烟与 M1 证据生成；不引入未锁定工具
       - name: 安装锁定依赖
         run: python -m pip install --constraint requirements.lock.txt -e '.[test]'
-      - name: 单测（文档头八要素 + M0/M1）
+      - name: 单测（文档头八要素 + M0/M1/M2）
         run: python -m pytest tests/ -q
       - name: 定稿审查门禁（失败即拦截，等负责人裁决）
         run: python -m pytest tests/test_stage_review_gate.py -q
@@ -38,8 +38,19 @@ jobs:
             --output evidence/m1/local-llm-eval-fixture.json
           python -m ci.evaluate_formal \
             --output evidence/m1/kepler-formal-eval.json
+      - name: M2 证据生成（fixture 噪声阈值仅契约测试，明确非真实 T 标定）
+        run: |
+          python -m ci.run_m2_evidence \
+            --db runs/m2/events.sqlite3 \
+            --workspace runs/m2/workspace \
+            --output-dir evidence/m2
       - name: 上传 M1 证据
         uses: actions/upload-artifact@v4
         with:
           name: m1-evidence-${{ github.run_id }}
           path: evidence/m1
+      - name: 上传 M2 证据
+        uses: actions/upload-artifact@v4
+        with:
+          name: m2-evidence-${{ github.run_id }}
+          path: evidence/m2

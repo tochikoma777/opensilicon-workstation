@@ -10,17 +10,20 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Header, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from orchestrator.contracts import ContractError
 from orchestrator.engine import Orchestrator
 from orchestrator.event_store import EventStore
 from orchestrator.input_mapping import build_input_mapping
+from web.backend.layout import layout_projection
 from web.backend.projection import (
     RunNotFoundError,
     agent_projection,
     artifacts_projection,
+    compare_projection,
+    diagnostics_projection,
     events_projection,
     flow_projection,
     input_mapping_projection,
@@ -152,6 +155,46 @@ def create_app(db_path: Path | str = "runs/events.sqlite3") -> FastAPI:
     def get_artifacts(run_id: str) -> dict[str, Any]:
         with require_store() as store:
             return artifacts_projection(store, run_id)
+
+    @app.get("/api/v1/runs/{run_id}/compare")
+    def get_compare(
+        run_id: str,
+        other_run: str | None = None,
+        node_id: str | None = None,
+        attempt_a: int | None = None,
+        attempt_b: int | None = None,
+        format: str = Query("json"),
+    ) -> Any:
+        with require_store() as store:
+            payload = compare_projection(
+                store,
+                run_id,
+                other_run_id=other_run,
+                node_id=node_id,
+                attempt_a=attempt_a,
+                attempt_b=attempt_b,
+            )
+        if format == "markdown":
+            return PlainTextResponse(payload["markdown"], media_type="text/markdown")
+        if format != "json":
+            raise ContractError(
+                "INVALID_FORMAT",
+                f"Unsupported compare format: {format}",
+                {"field": "format", "fix": "Use json or markdown"},
+            )
+        return payload
+
+    @app.get("/api/v1/runs/{run_id}/diagnostics")
+    def get_diagnostics(
+        run_id: str, node_id: str | None = None
+    ) -> dict[str, Any]:
+        with require_store() as store:
+            return diagnostics_projection(store, run_id, node_id=node_id)
+
+    @app.get("/api/v1/runs/{run_id}/layout")
+    def get_layout(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return layout_projection(store, run_id)
 
     @app.get("/api/v1/runs/{run_id}/stream")
     def stream_events(

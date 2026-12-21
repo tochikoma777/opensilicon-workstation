@@ -148,7 +148,7 @@ def test_flow_projection_has_15_stage_5_gate_3_back_edges(tmp_path):
     assert len([node for node in flow["nodes"] if node["display_kind"] == "evidence"]) == 1
     assert len(flow["nodes"]) == 23
     assert len(flow["back_edges"]) == 3
-    assert all(edge["enabled"] is False for edge in flow["back_edges"])
+    assert all(edge["enabled"] is True for edge in flow["back_edges"])
     assert len(flow["groups"]) == 3
     assert flow["latest_seq"] == meta["latest_seq"]
     by_id = {node["id"]: node for node in flow["nodes"]}

@@ -6,9 +6,12 @@ import json
 from typing import Any, Mapping
 
 from orchestrator.contracts import ContractError
+from orchestrator.contracts.common import sha256_json
 from orchestrator.dag import default_dag
+from orchestrator.diagnostics import KNOWN_DIRECTIONS, diagnose_failure
 from orchestrator.engine import Orchestrator
 from orchestrator.event_store import EventStore
+from orchestrator.noise import evaluate_criterion
 from orchestrator.reviews import extract_agent_directives, pair_agent_responses
 from orchestrator.states import StageStatus
 
@@ -25,21 +28,21 @@ BACK_EDGES = (
         "label": "S9 → S5",
         "from": "S9",
         "to": "S5",
-        "enabled": False,
+        "enabled": True,
     },
     {
         "id": "signoff_to_floorplan",
         "label": "S10/S11 → S6",
         "from": "S10",
         "to": "S6",
-        "enabled": False,
+        "enabled": True,
     },
     {
         "id": "verify_to_rtl",
         "label": "S2/S3 → S1",
         "from": "S2",
         "to": "S1",
-        "enabled": False,
+        "enabled": True,
     },
 )
 
@@ -141,7 +144,16 @@ def flow_projection(store: EventStore, run_id: str) -> dict[str, Any]:
             {"id": "signoff", "label": "Sign-off", "range": "S10–S15"},
         ],
         "back_edges": [dict(edge) for edge in BACK_EDGES],
-        "back_edge_note": "Visualization only; controlled back-edge execution is out of M0 scope",
+        "back_edge_note": (
+            "M2 controlled back edges enabled: difference must be outside measured T, "
+            "allowed class only, budget not exhausted, and human confirmation from round 2 / RTL changes"
+        ),
+        "fix_loop": {
+            "policy": state.fix_loop_policy,
+            "iterations": state.fix_loop_iterations,
+            "back_edges": state.back_edges,
+            "noise_suppressed": state.noise_suppressed,
+        },
     }
 
 
@@ -484,6 +496,419 @@ def agent_projection(store: EventStore, run_id: str) -> dict[str, Any]:
             "cost_note": "本地 provider cost_est=0.0 仍记录真实 tokens；未测量 tokens 的调用为 null 且不计入累计",
             "failures": failures,
         },
+    }
+
+
+def _run_comparability_meta(store: EventStore, run_id: str, events: list[dict[str, Any]]) -> dict[str, Any]:
+    state = Orchestrator(store).replay(run_id)
+    requested = next((event for event in events if event["type"] == "RunRequested"), None)
+    manifest = requested["payload"].get("manifest", {}) if requested else {}
+    snapshot = manifest.get("input_snapshot", {}) if isinstance(manifest, Mapping) else {}
+    pdk = snapshot.get("pdk", {}) if isinstance(snapshot, Mapping) else {}
+    resolved = snapshot.get("resolved_config", {}) if isinstance(snapshot, Mapping) else {}
+    rule_set = resolved.get("rule_set") if isinstance(resolved, Mapping) else None
+    design_revision = (
+        resolved.get("design_revision") if isinstance(resolved, Mapping) else None
+    )
+    if not isinstance(design_revision, str) or not design_revision:
+        design_revision = sha256_json(
+            {"source_digests": snapshot.get("source_digests", [])}
+            if isinstance(snapshot, Mapping)
+            else {}
+        )
+    return {
+        "run_id": run_id,
+        "manifest_digest": state.manifest_digest,
+        "design_revision": design_revision,
+        "dag_revision": state.binding.get("dag_revision"),
+        "policy_revision": state.binding.get("policy_revision"),
+        "pdk": {
+            "id": pdk.get("id") if isinstance(pdk, Mapping) else None,
+            "digest": pdk.get("digest") if isinstance(pdk, Mapping) else None,
+        },
+        "rule_set": rule_set if isinstance(rule_set, str) and rule_set else "default",
+        "run_digest": state.manifest_digest,
+    }
+
+
+def _parse_metric_entry(name: str, raw: Any) -> dict[str, Any] | None:
+    if isinstance(raw, Mapping):
+        if "value" not in raw:
+            return None
+        entry = dict(raw)
+        entry["metric"] = raw.get("metric", name)
+        return entry
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, (int, float)):
+        return {"metric": name, "value": float(raw)}
+    return None
+
+
+def _collect_metrics(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    latest: dict[str, dict[str, Any]] = {}
+    for event in events:
+        payload = event["payload"]
+        if event["type"] == "MetricRecorded":
+            name = payload.get("metric")
+            if isinstance(name, str) and name:
+                entry = dict(payload)
+                entry["value"] = payload.get("value")
+                entry.setdefault("node_id", event.get("node_id"))
+                entry["run_seq"] = event["run_seq"]
+                latest[name] = entry
+        elif event["type"] == "StageExecutionResult":
+            result = payload.get("result")
+            if not isinstance(result, Mapping):
+                continue
+            metrics = result.get("metrics")
+            entries: list[dict[str, Any]] = []
+            if isinstance(metrics, Mapping):
+                for name, raw in metrics.items():
+                    parsed = _parse_metric_entry(str(name), raw)
+                    if parsed:
+                        entries.append(parsed)
+            elif isinstance(metrics, list):
+                for raw in metrics:
+                    if isinstance(raw, Mapping):
+                        parsed = dict(raw)
+                        name = parsed.get("metric")
+                        if isinstance(name, str) and name:
+                            entries.append(parsed)
+            for entry in entries:
+                name = entry["metric"]
+                entry.setdefault("node_id", event.get("node_id"))
+                entry.setdefault("attempt", payload.get("attempt"))
+                entry["run_seq"] = event["run_seq"]
+                latest[name] = entry
+    return latest
+
+
+def _attempt_rows(
+    events: list[dict[str, Any]], node_id: str | None
+) -> tuple[str | None, list[dict[str, Any]]]:
+    attempts_by_node: dict[str, dict[int, dict[str, Any]]] = {}
+    current_attempt: int | None = None
+    for event in events:
+        payload = event["payload"]
+        node = event.get("node_id")
+        if event["type"] == "NodeStarted":
+            current_attempt = int(payload.get("attempt", 1))
+        elif event["type"] == "StageExecutionResult" and node:
+            attempt = int(payload.get("attempt") or current_attempt or 1)
+            row = attempts_by_node.setdefault(node, {}).setdefault(
+                attempt,
+                {
+                    "node_id": node,
+                    "attempt": attempt,
+                    "status": payload.get("status"),
+                    "metrics": {},
+                    "run_seq_start": event["run_seq"],
+                },
+            )
+            row["status"] = payload.get("status")
+            row["run_seq_end"] = event["run_seq"]
+            result = payload.get("result")
+            if isinstance(result, Mapping):
+                metrics = result.get("metrics")
+                if isinstance(metrics, Mapping):
+                    for name, raw in metrics.items():
+                        parsed = _parse_metric_entry(str(name), raw)
+                        if parsed is not None:
+                            row["metrics"][str(name)] = parsed
+                elif isinstance(metrics, list):
+                    for raw in metrics:
+                        if isinstance(raw, Mapping) and isinstance(raw.get("metric"), str):
+                            row["metrics"][raw["metric"]] = dict(raw)
+    if node_id is None:
+        candidates = [
+            (node, len(rows))
+            for node, rows in attempts_by_node.items()
+            if len(rows) >= 2
+        ]
+        if candidates:
+            node_id = sorted(candidates, key=lambda item: (-item[1], item[0]))[0][0]
+        elif attempts_by_node:
+            node_id = sorted(attempts_by_node, key=lambda item: item)[-1]
+    if node_id is None or node_id not in attempts_by_node:
+        return node_id, []
+    rows = [
+        {
+            "node_id": node_id,
+            "attempt": attempt,
+            "status": row["status"],
+            "metrics": row["metrics"],
+            "run_seq_start": row.get("run_seq_start"),
+            "run_seq_end": row.get("run_seq_end"),
+        }
+        for attempt, row in sorted(attempts_by_node[node_id].items())
+    ]
+    return node_id, rows
+
+
+def _metric_values(entry: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(entry, Mapping):
+        return None
+    return {
+        "value": entry.get("value"),
+        "unit": entry.get("unit"),
+        "threshold": entry.get("threshold"),
+        "direction": entry.get("direction"),
+    }
+
+
+def _compare_markdown(data: Mapping[str, Any]) -> str:
+    lines = [
+        f"# Compare report: {data['run_id']}"
+        + (f" vs {data['other_run_id']}" if data.get("other_run_id") else ""),
+        "",
+        f"- mode: {data['mode']}",
+        f"- comparable: {str(data['comparable']).lower()}",
+        f"- T_calibrated: {str(data['T_calibrated']).lower()}",
+        f"- better/worse claim allowed: {str(data['better_worse_allowed']).lower()}",
+        "",
+    ]
+    if not data["comparable"]:
+        lines.append("> 可比键不一致：不可比（design revision / PDK / 规则集不同）。")
+        lines.append("")
+    if not data["T_calibrated"]:
+        lines.append("> T 未标定：禁止展示「优于/劣于」，比较项一律 unevaluated。")
+        lines.append("")
+    lines.extend(
+        [
+            "| metric | baseline | current | delta | noise T | class | verdict | claim |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+    )
+    for item in data["metrics"]:
+        noise_t = item.get("noise_T")
+        noise_text = (
+            f"[{noise_t['T_low']}, {noise_t['T_high']}]"
+            if isinstance(noise_t, Mapping)
+            else "uncalibrated"
+        )
+        lines.append(
+            "| {metric} | {baseline} | {current} | {delta} | {noise} | {klass} | {verdict} | {claim} |".format(
+                metric=item.get("metric"),
+                baseline=item.get("baseline"),
+                current=item.get("current"),
+                delta=item.get("delta"),
+                noise=noise_text,
+                klass=item.get("class"),
+                verdict=item.get("display_verdict"),
+                claim=str(item.get("comparison_allowed")).lower(),
+            )
+        )
+    lines.append("")
+    lines.append(
+        "声明边界：任何改善/退化声明仅在 T 已标定且差异在 T 外时为 true；"
+        "几何/坐标以 µm 存储，不使用屏幕像素。"
+    )
+    return "\n".join(lines) + "\n"
+
+
+def compare_projection(
+    store: EventStore,
+    run_id: str,
+    *,
+    other_run_id: str | None = None,
+    node_id: str | None = None,
+    attempt_a: int | None = None,
+    attempt_b: int | None = None,
+) -> dict[str, Any]:
+    events = _events_or_404(store, run_id)
+    baseline_meta = _run_comparability_meta(store, run_id, events)
+    baseline_state = Orchestrator(store).replay(run_id)
+    profile = baseline_state.latest_noise_profile()
+    attempts: list[dict[str, Any]] = []
+    selected_node = node_id
+    if other_run_id is not None:
+        if other_run_id == run_id:
+            raise ContractError(
+                "INVALID_COMPARE",
+                "other_run must differ from run_id",
+                {"field": "other_run", "fix": "Choose two different Runs"},
+            )
+        other_events = _events_or_404(store, other_run_id)
+        current_meta = _run_comparability_meta(store, other_run_id, other_events)
+        other_state = Orchestrator(store).replay(other_run_id)
+        if profile is None:
+            profile = other_state.latest_noise_profile()
+        baseline_metrics = _collect_metrics(events)
+        current_metrics = _collect_metrics(other_events)
+        mode = "cross_run"
+    else:
+        current_meta = dict(baseline_meta)
+        selected_node, attempts = _attempt_rows(events, node_id)
+        if attempts:
+            baseline_row = attempts[0]
+            current_row = attempts[-1]
+            if attempt_a is not None:
+                matches = [row for row in attempts if row["attempt"] == attempt_a]
+                if not matches:
+                    raise ContractError(
+                        "INVALID_COMPARE",
+                        f"attempt_a {attempt_a} not found for {selected_node}",
+                        {"field": "attempt_a", "fix": "Choose an existing attempt"},
+                    )
+                baseline_row = matches[0]
+            if attempt_b is not None:
+                matches = [row for row in attempts if row["attempt"] == attempt_b]
+                if not matches:
+                    raise ContractError(
+                        "INVALID_COMPARE",
+                        f"attempt_b {attempt_b} not found for {selected_node}",
+                        {"field": "attempt_b", "fix": "Choose an existing attempt"},
+                    )
+                current_row = matches[0]
+            baseline_metrics = baseline_row["metrics"]
+            current_metrics = current_row["metrics"]
+        else:
+            baseline_metrics = _collect_metrics(events)
+            current_metrics = baseline_metrics
+        mode = "cross_attempt" if attempts else "none"
+    comparable = (
+        baseline_meta["design_revision"] == current_meta["design_revision"]
+        and baseline_meta["pdk"] == current_meta["pdk"]
+        and baseline_meta["rule_set"] == current_meta["rule_set"]
+    )
+    metric_names = sorted(set(baseline_metrics) | set(current_metrics))
+    rows: list[dict[str, Any]] = []
+    for name in metric_names:
+        baseline_entry = baseline_metrics.get(name)
+        current_entry = current_metrics.get(name)
+        baseline_value = baseline_entry.get("value") if isinstance(baseline_entry, Mapping) else None
+        current_value = current_entry.get("value") if isinstance(current_entry, Mapping) else None
+        meta = current_entry if isinstance(current_entry, Mapping) else baseline_entry
+        meta = meta if isinstance(meta, Mapping) else {}
+        threshold = meta.get("threshold")
+        direction = meta.get("direction") or KNOWN_DIRECTIONS.get(name, "higher_is_better")
+        evaluated = evaluate_criterion(
+            metric=name,
+            baseline=baseline_value,
+            current=current_value,
+            threshold=threshold,
+            direction=direction,
+            profile=profile,
+        )
+        evaluated["unit"] = meta.get("unit")
+        evaluated["baseline_ref"] = baseline_entry
+        evaluated["current_ref"] = current_entry
+        if not comparable:
+            evaluated["comparison_allowed"] = False
+            evaluated["display_verdict"] = "unevaluated"
+            evaluated["class"] = "unevaluated"
+            evaluated["result"] = "unevaluated"
+            evaluated["reason"] = "可比键不一致（不可比），禁止展示优于/劣于"
+        rows.append(evaluated)
+    calibrated = bool(profile and profile.get("calibrated"))
+    data: dict[str, Any] = {
+        "run_id": run_id,
+        "other_run_id": other_run_id,
+        "mode": mode,
+        "stage": selected_node,
+        "comparable": comparable,
+        "comparability": {
+            "baseline": baseline_meta,
+            "current": current_meta,
+            "keys": ["design_revision", "pdk", "rule_set", "run_digest"],
+            "note": "可比键 = 同一设计修订 + 同一 PDK/版本 + 同一规则集 + 两个 Run digest",
+        },
+        "noise_profile": profile,
+        "T_calibrated": calibrated,
+        "better_worse_allowed": comparable and calibrated,
+        "forbidden_verdicts": [] if comparable and calibrated else ["优于", "劣于"],
+        "metrics": rows,
+        "attempts": attempts,
+        "latest_seq": baseline_state.last_seq,
+    }
+    data["markdown"] = _compare_markdown(data)
+    return data
+
+
+def diagnostics_projection(
+    store: EventStore,
+    run_id: str,
+    *,
+    node_id: str | None = None,
+) -> dict[str, Any]:
+    events = _events_or_404(store, run_id)
+    state = Orchestrator(store).replay(run_id)
+    recorded: list[dict[str, Any]] = []
+    for event in events:
+        if event["type"] != "DiagnosisCompleted":
+            continue
+        payload = event["payload"]
+        diagnosis = dict(payload.get("diagnosis", {}))
+        diagnosis.update(
+            {
+                "stage": payload.get("stage", diagnosis.get("stage")),
+                "recorded": True,
+                "run_seq": event["run_seq"],
+                "ts": event["ts"],
+                "event_id": event["event_id"],
+            }
+        )
+        recorded.append(diagnosis)
+    if node_id is not None:
+        state.node_state(node_id)
+        recorded = [item for item in recorded if item.get("stage") == node_id]
+    stages_with_diagnosis = {item.get("stage") for item in recorded}
+    auto: list[dict[str, Any]] = []
+    log_entries = logs_projection(store, run_id)["entries"]
+    for stage_id in state.dag.topological_order:
+        if node_id is not None and stage_id != node_id:
+            continue
+        node = state.nodes[stage_id]
+        if node.status not in (
+            StageStatus.FAILED,
+            StageStatus.BLOCKED,
+            StageStatus.INCONCLUSIVE,
+        ):
+            continue
+        if stage_id in stages_with_diagnosis:
+            continue
+        diagnosis = diagnose_failure(
+            stage=stage_id,
+            error=node.last_error or f"{stage_id} is {node.status.value}",
+            logs=log_entries,
+            metrics=None,
+            noise_profile=state.latest_noise_profile(),
+        )
+        diagnosis.update(
+            {
+                "recorded": False,
+                "run_seq": None,
+                "ts": None,
+                "event_id": None,
+                "stage_status": node.status.value,
+            }
+        )
+        auto.append(diagnosis)
+    diagnoses = recorded + ([] if node_id is not None and recorded else auto)
+    error_anchors = [
+        {
+            "event_type": "NodeFailed",
+            "node_id": stage_id,
+            "run_seq": state.nodes[stage_id].results.get(state.nodes[stage_id].attempt),
+        }
+        for stage_id in state.dag.topological_order
+        if state.nodes[stage_id].status == StageStatus.FAILED
+    ]
+    return {
+        "run_id": run_id,
+        "latest_seq": state.last_seq,
+        "diagnoses": diagnoses,
+        "failed_stages": [
+            stage_id
+            for stage_id in state.dag.topological_order
+            if state.nodes[stage_id].status
+            in (StageStatus.FAILED, StageStatus.BLOCKED, StageStatus.INCONCLUSIVE)
+        ],
+        "error_anchors": error_anchors,
+        "noise_profile": state.latest_noise_profile(),
+        "suggested_actions_require_confirmation": True,
+        "hard_acceptance": False,
     }
 
 
