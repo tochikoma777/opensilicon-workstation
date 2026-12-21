@@ -3,12 +3,14 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.8 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-20
+> **当前版本**：v0.9 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-21
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
 
 ## 0. 常用命令
+
+> 约定：未显式写 `.venv/` 的命令假定已激活 `.venv`（或使用系统 Python 3.11+）；依赖安装统一用 `python -m pip`。
 
 | 目的 | 命令 |
 |---|---|
@@ -17,6 +19,7 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | 安装锁定依赖（含测试） | `python -m pip install --constraint requirements.lock.txt -e '.[test]'` |
 | 安装测试依赖（轻量） | `python -m pip install pytest` |
 | 跑全部测试 | `python -m pytest tests/ -q` |
+| 按阶段过滤测试（示例） | `python -m pytest tests/ -q -k m1` |
 | 跑单个测试文件 | `python -m pytest tests/test_doc_headers.py -q` |
 | 跑单个测试用例 | `python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q` |
 | 冒烟 / 启动包文档校验 | `python tests/smoke_bootstrap.py` |
@@ -27,11 +30,14 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | 许可 / 版本锁检查 | `python -m ci.license_check --json` |
 | 拉取并校验 Sky130A | `python -m ci.fetch_pdk --pdk-root pdk` |
 | 真实双跑 + R2 证据 | `OSW_THREADS=4 python -m ci.run_daily_r2 --base daily --pdk-root pdk --threads 4` |
+| 前端安装依赖 | `npm --prefix web/frontend ci`（无锁文件更新场景可用 `npm --prefix web/frontend install`） |
 | 前端开发 / 预览 | `npm --prefix web/frontend run dev` / `npm --prefix web/frontend run preview` |
-| 前端生产构建 | `npm --prefix web/frontend run build` |
+| 前端生产构建（含 `tsc --noEmit` 类型检查） | `npm --prefix web/frontend run build` |
 | M1 真实证据生成（fixture 接口测试，非 LLM） | `.venv/bin/python -m ci.run_m1_evidence` |
 | 本地 LLM 评测（Ollama 真实探测 / fixture 接口测试） | `.venv/bin/python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm-eval-ollama.json` |
 | kepler-formal L1 评估（仅报告，不进硬验收） | `.venv/bin/python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json` |
+
+> 前端没有独立 lint 脚本；`run build` 先执行 `tsc --noEmit` 再做 Vite 构建，类型检查即门禁。
 
 > 上表 `osw doctor` / `osw reproduce` 已在阶段 1 M0 实现；`docker compose up` 仍是设计命令，未实现，不得当作可跑命令引用。
 > PR CI（`.github/workflows/pr-smoke.yml`）使用 Python 3.13，从 M1 起安装 `requirements.lock.txt` 锁定依赖并跑全部单测 + 审查门禁 + 冒烟 + license-check + M1 证据生成；每日 CI（`.github/workflows/daily-r2.yml`）安装锁定依赖、拉取 PDK 与不可变 LibreLane 镜像、执行 R2 双跑并上传证据。
@@ -108,12 +114,13 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `orchestrator/state.py` / `orchestrator/states.py` | `RunState.apply(event)` 读模型；13 个 `StageStatus` 与 `ALLOWED_TRANSITIONS`；先 intent 再 result；批准失效 / STALE 级联；保存 `input_mapping` |
 | `orchestrator/dag.py` | `default_dag()` 线性静态流程：S0→G1→S1→G2→S2→S2'→S3→S4→G3→S5→S5b→G4→S6→G5→S7→S8→S9→S10→S11→S12→S13→S14→S15；仅 S0 / S1 / S2' / S5b 可 skip |
 | `orchestrator/contracts/` | `RunManifest` / `RunEvent` / `EvidenceBundle` 校验、canonical JSON + sha256；`ContractError{code, message, detail}`；schema 在 `orchestrator/schemas/`，golden 在 `orchestrator/golden/` |
+| `orchestrator/approvals.py` / `orchestrator/recovery.py` | 批准绑定与按失效拆分（`split_approvals_by_expiry`）；待定 intent 对账的恢复计划（`recovery_plan`） |
 | `agents/` | M1 Agent 层：外置提示词 `prompts/*.yaml`、输出 schema `schemas/*.json`、四层上下文预算 `context.py`、工具边界 `tool_boundary.py`、provider（Ollama 真实本机路径 + 明确标注非 LLM 的 fixture）、`runner.py`/`pipeline.py` 事件审计（`AgentContextBuilt` / `ContextTrimmed` / `ModelInvoked` / `ToolCalled` / `SchemaValidated`） |
 | `adapters/base.py` | Adapter 生命周期 `prepare → run → collect → metrics → evidence` |
 | `adapters/librelane/` | 锁定版 LibreLane 3.0.17 容器 adapter（`adapter.yaml` + parser + progress anchors）；未填 `version_pin` / `image_digest` 会拒绝执行 |
 | `adapters/sandbox.py` | 无 shell 的 Docker 沙箱命令（non-root、read-only root、default-deny seccomp `deploy/sandbox/seccomp.json`）、路径 / 命令 / env 白名单、敏感 env 拒绝、HITL 高风险动作闸门 |
 | `osw/` | `python -m osw.cli doctor\|reproduce`；`doctor.py` 环境漂移；`reproduce.py` R1–R4 与自证等级 S0–S3 |
-| `ci/` | `m0_pipeline.py` 真实 `uart_apb` × SKY130A 双跑；`run_daily_r2.py`、`evidence.py`（自包含 bundle，禁止覆盖历史）、`noise.py` / `calibrate_noise.py`、`r2_sentinel.py`、`license_check.py`、`fetch_pdk.py`、`klayout_geometry_digest.py`；M1：`run_m1_evidence.py`、`evaluate_local_llm.py`、`evaluate_formal.py` |
+| `ci/` | `m0_pipeline.py` 真实 `uart_apb` × SKY130A 双跑；`m0_flow.py`、`v2_check.py`、`run_daily_r2.py`、`evidence.py`（自包含 bundle，禁止覆盖历史）、`noise.py` / `calibrate_noise.py`、`r2_sentinel.py`、`license_check.py`、`fetch_pdk.py`、`klayout_geometry_digest.py`；M1：`run_m1_evidence.py`、`evaluate_local_llm.py`、`evaluate_formal.py` |
 | `web/backend/app.py` | `create_app(db_path)` FastAPI；`/health`、`/api/v1/runs/{id}/{flow,logs,events,artifacts,stream,input-mapping,review,agent}`、`POST /api/v1/input-mapping`、`POST /api/v1/runs/{id}/reviews`、`/ws/runs/{id}`；若存在 `web/frontend/dist` 则挂载到 `/` |
 | `web/backend/projection.py` | 只读投影：Flow（含 `input_mapping`/S0/S1 mode）、Logs、Artifacts、Review（批注/指令/回应配对/绑定）、Agent（上下文/裁剪/工具/Token/降级）；3 条回边仅可视化（`enabled: false`），M0 不执行受控回边 |
 | `web/frontend/` | React 18 + strict TypeScript + Vite；`FlowView` / `ReviewView` / `LogsView` / `ArtifactsView` / `AgentView` v1 |
@@ -121,19 +128,20 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 ### 4.2 测试文件职责
 
-- `test_contracts_{manifest,event,evidence}.py`：三契约 schema / golden / 边界校验
+- `test_contracts_{manifest,events,evidence}.py`：三契约 schema / golden / 边界校验
 - `test_orchestrator.py`：13 态、DAG、回放、幂等、intent→result、STALE / `ApprovalExpired`
-- `test_librelane_adapter.py` / `test_sandbox_v6.py`：adapter 生命周期、沙箱与工具边界
+- `test_librelane_adapter.py` / `test_sandbox_v6.py`：adapter 生命周期、沙箱与工具边界、恢复计划（`recovery_plan`）
 - `test_doctor_reproduce.py` / `test_noise_r2.py`：R1–R4、噪声纪律、doctor 漂移
 - `test_m0_flow.py` / `test_evidence_bundle.py`：M0 workspace / manifest、自包含证据包与防覆盖
 - `test_web_projection.py`：Flow / Logs / Artifacts、SSE / WS `last_seq` 回放
 - `test_license_check.py` / `test_project_skeleton.py`：许可、包骨架与 `agents/` 提示词/schema 存在断言
 - `test_doc_headers.py` / `test_stage_review_gate.py`：文档头八要素、维护日志登记、命令三处一致、任务卡自包含结构
+- `tests/fixtures/`：测试用静态夹具目录（非测试用例）
 - M1：`test_m1_input_mapping.py`、`test_m1_agents.py`、`test_m1_review_agent.py`、`test_m1_e2e.py`：输入映射/S0 双模式、Agent schema/工具边界/上下文预算/审计、Review 与 Agent 投影、端到端证据链
 
 ### 4.3 环境与产物边界
 
-- Python：`pyproject.toml` 要求 >=3.11，CI 使用 3.13；前端构建需 Node 18+；真实 LibreLane 流程需 Docker 与 `pdk/`。
+- Python：`pyproject.toml` 要求 >=3.11，CI 使用 3.13；前端需 Node 18+（依赖以 `package-lock.json` 锁定，首次运行先 `npm --prefix web/frontend ci`）；真实 LibreLane 流程需 Docker 与 `pdk/`。
 - `runs/`、`evidence/`、`pdk/`、`tmp/`、`.venv/`、`web/frontend/dist/` 等为本地 / 忽略产物；不要提交或清理 `tmp/`。
 - PDK 根目录解析顺序：`--pdk-root` → 环境变量 `OSW_PDK_ROOT` → 当前目录 `pdk/`。
 - 项目根 `原始需求-版本1.md`、`原始需求-版本2.md`、`从0到1开发流程与规范.md` 为只读本地输入，不入库。
@@ -159,7 +167,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `README.md` / `CONTRIBUTING.md` / `CHANGELOG.md` | 人读入口、提交规范、tag 交付记录 | Agent |
 | `.codebuddy/commands/` | 恢复与收尾唯一入口，`/init` 不重写该目录 | Agent |
 
-修改 `CODEBUDDY.md` 时须保留文档头八要素，并同步 `docs/文档维护日志.md` 的版本、日期与 tag；`tests/test_doc_headers.py` 会直接校验这些约束。
+修改 `CODEBUDDY.md` 时须保留文档头八要素，并同步 `docs/文档维护日志.md` 的版本、日期与 tag；`tests/test_doc_headers.py` 会直接校验这些约束。前端相关验证用 `npm --prefix web/frontend run build`（含 `tsc --noEmit` 类型检查），无独立 lint 命令。
 
 ## 7. 空态登记
 
