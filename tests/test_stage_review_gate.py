@@ -8,6 +8,7 @@
 """
 
 from pathlib import Path
+import re
 
 import pytest
 
@@ -113,7 +114,12 @@ def check_change_rows(rows):
 
 def test_trace_doc_header():
     text = read(TRACE)
-    assert "**对应 tag**：`v0.2.0-m1`" in text
+    trace_match = re.search(r"\*\*对应 tag\*\*：`([^`]+)`", text)
+    status_match = re.search(r"\*\*对应 tag\*\*：`([^`]+)`", read("docs/状态.md"))
+    assert trace_match and status_match
+    tag = trace_match.group(1)
+    assert tag == status_match.group(1), "变更溯源与状态文档头对应 tag 不一致"
+    assert re.fullmatch(r"v\d+\.\d+\.\d+-m\d+", tag), f"非代码里程碑 tag 格式: {tag}"
     for field in HEADER_FIELDS:
         assert field in text, f"变更溯源文档头缺 {field}"
 
