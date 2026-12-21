@@ -3,10 +3,12 @@ import type {
   ArtifactsResponse,
   CompareProjection,
   DiagnosticsProjection,
+  EvidenceProjection,
   FlowProjection,
   LayoutProjection,
   LogsResponse,
   ReviewProjection,
+  TraceabilityProjection,
 } from "./types";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -108,4 +110,31 @@ export function runSocketUrl(runId: string, lastSeq: number): string {
   const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
   const query = new URLSearchParams({ last_seq: String(lastSeq) });
   return `${scheme}//${window.location.host}/ws/runs/${encodeURIComponent(runId)}?${query.toString()}`;
+}
+
+
+export function fetchEvidence(runId: string): Promise<EvidenceProjection> {
+  return getJson(`/api/v1/runs/${encodeURIComponent(runId)}/evidence`);
+}
+
+export function exportEvidence(
+  runId: string,
+): Promise<{
+  status: string;
+  bundle_dir: string;
+  package: string;
+  package_sha256: string;
+  size_bytes: number;
+  publishable: boolean;
+  publish_blockers: string[];
+  offline_ready: boolean;
+}> {
+  return postJson(
+    `/api/v1/runs/${encodeURIComponent(runId)}/evidence/export`,
+    {},
+  );
+}
+
+export function fetchTraceability(runId: string): Promise<TraceabilityProjection> {
+  return getJson(`/api/v1/runs/${encodeURIComponent(runId)}/traceability`);
 }

@@ -31,3 +31,7 @@ pdk/
 .idea/
 .vscode/
 .DS_Store
+
+# Playwright artifacts
+web/frontend/test-results/
+web/frontend/playwright-report/

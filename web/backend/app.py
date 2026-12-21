@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, Header, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,7 +18,13 @@ from orchestrator.contracts import ContractError
 from orchestrator.engine import Orchestrator
 from orchestrator.event_store import EventStore
 from orchestrator.input_mapping import build_input_mapping
+from web.backend.evidence import (
+    evidence_projection,
+    export_evidence_package,
+    traceability_projection,
+)
 from web.backend.layout import layout_projection
+from web.backend.layout_tiles import TileUnavailable, tile_for_run
 from web.backend.projection import (
     RunNotFoundError,
     agent_projection,
@@ -32,9 +39,15 @@ from web.backend.projection import (
 )
 
 
-def create_app(db_path: Path | str = "runs/events.sqlite3") -> FastAPI:
-    app = FastAPI(title="OpenSilicon Workstation", version="0.0.0")
+def create_app(
+    db_path: Path | str = "runs/events.sqlite3",
+    evidence_dir: Path | str = "evidence/exports",
+    tile_renderer: Any = None,
+) -> FastAPI:
+    app = FastAPI(title="OpenSilicon Workstation", version="0.4.0-m3")
     app.state.db_path = str(db_path)
+    app.state.evidence_dir = str(evidence_dir)
+    app.state.tile_renderer = tile_renderer
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -196,6 +209,66 @@ def create_app(db_path: Path | str = "runs/events.sqlite3") -> FastAPI:
         with require_store() as store:
             return layout_projection(store, run_id)
 
+    @app.get("/api/v1/runs/{run_id}/evidence")
+    def get_evidence(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return evidence_projection(store, run_id)
+
+    @app.post("/api/v1/runs/{run_id}/evidence/export")
+    def post_evidence_export(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return export_evidence_package(store, run_id, app.state.evidence_dir)
+
+    @app.get("/api/v1/runs/{run_id}/layout/tiles/{layer}/{z}/{x}/{y}.png")
+    def get_layout_tile(
+        run_id: str,
+        layer: str,
+        z: int,
+        x: int,
+        y: int,
+        geometry_digest: str | None = Query(default=None),
+        width: int = Query(default=256, ge=1, le=1024),
+        height: int = Query(default=256, ge=1, le=1024),
+    ) -> Any:
+        with require_store() as store:
+            try:
+                tile = tile_for_run(
+                    store,
+                    run_id,
+                    layer=layer,
+                    z=z,
+                    x=x,
+                    y=y,
+                    geometry_digest=geometry_digest,
+                    width=width,
+                    height=height,
+                    renderer=app.state.tile_renderer,
+                )
+            except TileUnavailable as exc:
+                return JSONResponse(
+                    status_code=503,
+                    content={
+                        "code": exc.code,
+                        "message": exc.reason,
+                        "unavailable": True,
+                    },
+                )
+        return Response(
+            content=tile["png"],
+            media_type="image/png",
+            headers={
+                "Cache-Control": "private, max-age=3600",
+                "X-OSW-Tile-Cache-Key": str(tile["cache_key"]),
+                "X-OSW-Tile-Renderer": str(tile["renderer"]["renderer"]),
+                "X-OSW-Tile-SHA256": str(tile["png_sha256"]),
+            },
+        )
+
+    @app.get("/api/v1/runs/{run_id}/traceability")
+    def get_traceability(run_id: str) -> dict[str, Any]:
+        with require_store() as store:
+            return traceability_projection(store, run_id)
+
     @app.get("/api/v1/runs/{run_id}/stream")
     def stream_events(
         run_id: str, last_seq: int = Query(0, ge=0)
@@ -286,4 +359,8 @@ def create_app(db_path: Path | str = "runs/events.sqlite3") -> FastAPI:
     return app
 
 
-app = create_app()
+app = create_app(
+    os.environ.get("OSW_EVENTS_DB", "runs/events.sqlite3"),
+    evidence_dir=os.environ.get("OSW_EVIDENCE_DIR", "evidence/exports"),
+    tile_renderer=None,
+)

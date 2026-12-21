@@ -1,0 +1,46 @@
+id: ihp_sg13g2
+family: ihp_sg13g2
+variant: ihp-sg13g2
+source: https://github.com/IHP-GmbH/IHP-Open-PDK
+license: Apache-2.0
+license_note: >-
+  IHP-Open-PDK 为 Apache-2.0（保留声明义务）；另有 Open-Silicon MPW 参与协议，
+  两者不可混为一谈。发布前核对固定 commit 的 LICENSE 原文。
+volare_digest: c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c
+digest: c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c
+digest_note: >-
+  实测锁定：IHP-Open-PDK commit c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c（与 LibreLane 3.0.17 pdk_hashes.yaml 对齐），
+  归档 IHP-Open-PDK-c4b8...tar.gz 346 MB，解压 ihp-sg13g2 322 MB（本地 pdk/，不入库）；
+  LICENSE Apache-2.0 与来源见该 commit 仓库根 LICENSE。
+full_chip:
+  enabled: true
+  flow_template: ihp-sg13g2-full-chip
+  io_cell_library: sg13g2_io
+  requires_pad_ring: true
+  requires_seal_ring: true
+signoff_decks:
+  required:
+    - drc
+    - lvs
+    - lyp
+    - lef
+    - io_ring
+    - seal_ring
+  patterns:
+    drc:
+      - "**/libs.tech/klayout/tech/drc/**/*.drc"
+      - "**/libs.tech/magic/**/*.drc"
+      - "**/*drc*.lydrc"
+    lvs:
+      - "**/libs.tech/klayout/tech/lvs/**/*.lvs"
+      - "**/libs.tech/netgen/**/*.lvs"
+      - "**/*lvs*.lvs"
+    lyp:
+      - "**/*.lyp"
+    lef:
+      - "**/*.lef"
+    io_ring:
+      - "**/libs.ref/sg13g2_io/**"
+      - "**/sg13g2_io/**"
+    seal_ring:
+      - "**/*seal*"

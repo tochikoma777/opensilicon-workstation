@@ -2,6 +2,37 @@ id: sky130a
 family: sky130
 variant: sky130A
 source: https://github.com/chipfoundry/volare/releases/tag/sky130-8afc8346a57fe1ab7934ba5a6056ea8b43078e71
+license: Apache-2.0
 volare_digest: 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
 digest: 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
 # The downloadable release assets are verified against GitHub release sha256 digests.
+full_chip:
+  enabled: false
+  flow_template: null
+  io_cell_library: sky130_fd_io
+  requires_pad_ring: false
+  requires_seal_ring: false
+signoff_decks:
+  required:
+    - drc
+    - lvs
+    - lyp
+    - lef
+    - io_ring
+    - seal_ring
+  patterns:
+    drc:
+      - "**/libs.tech/klayout/drc/**/*.drc"
+      - "**/libs.tech/magic/**/*.drc"
+    lvs:
+      - "**/libs.tech/klayout/lvs/**/*.lvs"
+      - "**/libs.tech/netgen/**/*.lvs"
+    lyp:
+      - "**/*.lyp"
+    lef:
+      - "**/*.lef"
+    io_ring:
+      - "**/libs.ref/sky130_fd_io/**"
+      - "**/sky130_fd_io/**"
+    seal_ring:
+      - "**/*seal*"

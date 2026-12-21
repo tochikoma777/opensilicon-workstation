@@ -480,3 +480,87 @@ export interface AgentProjection {
     }>;
   };
 }
+
+
+export interface EvidenceClaim {
+  id: string;
+  statement: string;
+  basis: string;
+  verification: string;
+  boundary: string;
+  evidence_refs: Array<Record<string, unknown>>;
+  status?: string | null;
+  actor?: string | null;
+}
+
+export interface EvidenceProjection {
+  run_id: string;
+  latest_seq: number;
+  manifest_digest: string | null;
+  binding: Record<string, string>;
+  claims: EvidenceClaim[];
+  cards: EvidenceClaim[];
+  badges: {
+    self_evidence_level: string | null;
+    reproducibility_level: string | null;
+    display: { S: string; R: string };
+    source: string | null;
+    note: string;
+    replayable_vs_bit_reproducible: Record<string, string>;
+    four_equivalence_layers: string[];
+    triple_criterion: string;
+  };
+  sha256_manifest: Array<{
+    uri: string;
+    sha256: string;
+    kind?: string | null;
+    geometry_digest?: string | null;
+  }>;
+  artifact_count: number;
+  checksum_manifest_entries: number;
+  ci_bot_approvals: Array<{
+    gate: string | null;
+    decision: string | null;
+    actor: string;
+    run_seq: number;
+    ts: string;
+    visible: boolean;
+    label: string;
+  }>;
+  actor_ci_bot_visible: boolean;
+  failed_run_exportable: boolean;
+  export_allowed: boolean;
+  publishable: boolean;
+  publish_blockers: string[];
+  publish_rule: string;
+  ui_is_truth: boolean;
+  truth_source: string;
+  note: string;
+}
+
+export interface TraceabilityProjection {
+  run_id: string;
+  latest_seq: number;
+  requirements: Array<{ id: string; text: string; version_digest: string | null }>;
+  tests: Array<{ id: string; result: string | null }>;
+  edges: Array<{
+    src: string;
+    dst: string;
+    relation: string;
+    version_digest: string | null;
+    created_by: string | null;
+    run_seq: number;
+  }>;
+  gaps: {
+    requirements_without_tests: string[];
+    tests_without_requirements: string[];
+    edges_without_requirement: string[];
+    note: string;
+  };
+  waivers: Array<Record<string, unknown>>;
+  stale_results: Array<Record<string, unknown>>;
+  exports: { csv: string; json_available: boolean };
+  empty_reason: string | null;
+  coverage_note: string;
+  ui_is_truth: boolean;
+}

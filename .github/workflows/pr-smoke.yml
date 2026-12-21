@@ -16,7 +16,21 @@ jobs:
       # M1 起 PR 使用锁定依赖跑单测、门禁、冒烟与 M1 证据生成；不引入未锁定工具
       - name: 安装锁定依赖
         run: python -m pip install --constraint requirements.lock.txt -e '.[test]'
-      - name: 单测（文档头八要素 + M0/M1/M2）
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - name: 安装并构建前端（锁定依赖，供 license-check 与 UI audit）
+        run: |
+          npm --prefix web/frontend ci
+          npm --prefix web/frontend run build
+      - name: 安装 Playwright Chromium 与系统依赖（E2E-1~10）
+        run: |
+          cd web/frontend
+          npx playwright install chromium
+          sudo npx playwright install-deps chromium
+      - name: 单测（文档头八要素 + M0/M1/M2/M3）
         run: python -m pytest tests/ -q
       - name: 定稿审查门禁（失败即拦截，等负责人裁决）
         run: python -m pytest tests/test_stage_review_gate.py -q
@@ -54,3 +68,20 @@ jobs:
         with:
           name: m2-evidence-${{ github.run_id }}
           path: evidence/m2
+      - name: M3 证据生成（含 SBOM/离线包/UI audit/V1~V8 诚实判定）
+        run: |
+          python -m ci.run_m3_evidence \
+            --db runs/m3/events.sqlite3 \
+            --workspace runs/m3/workspace \
+            --output-dir evidence/m3
+      - name: M3 离线证据包与 SBOM 独立校验
+        run: |
+          python -m ci.sbom --no-write > /tmp/sbom-check.json
+          for pkg in evidence/m3/offline-m0-pass-r1.zip evidence/m3/exports/*.zip; do
+            if [ -f "$pkg" ]; then python -m ci.offline_bundle verify-package "$pkg"; fi
+          done
+      - name: 上传 M3 证据
+        uses: actions/upload-artifact@v4
+        with:
+          name: m3-evidence-${{ github.run_id }}
+          path: evidence/m3

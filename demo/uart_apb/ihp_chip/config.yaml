@@ -1,0 +1,60 @@
+meta:
+  version: 3
+  flow: Chip
+  substituting_steps:
+    Checker.IllegalOverlap: null
+    # Heavy post-route checks skipped for this runtime-bounded evidence run:
+    # filler/density and DRC/LVS are recorded as not executed (boundary), not as passed.
+    KLayout.Filler: null
+    KLayout.Density: null
+    Checker.KLayoutDensity: null
+    Magic.DRC: null
+    KLayout.DRC: null
+    Checker.MagicDRC: null
+    Checker.KLayoutDRC: null
+    Magic.SpiceExtraction: null
+    Netgen.LVS: null
+    Checker.LVS: null
+
+DESIGN_NAME: uart_top_chip
+VERILOG_FILES:
+- dir::rtl/fifo.v
+- dir::rtl/uart_tx.v
+- dir::rtl/uart_rx.v
+- dir::rtl/uart_top.v
+- dir::rtl/uart_top_chip.v
+VERILOG_DEFINES: [FUNCTIONAL]
+PRIMARY_GDSII_STREAMOUT_TOOL: klayout
+
+PAD_SOUTH: [clk_pad, rst_n_pad, psel_pad, penable_pad, pwrite_pad, paddr0_pad, paddr1_pad, paddr2_pad, paddr3_pad, paddr4_pad, paddr5_pad, pwdata0_pad, pwdata1_pad, pwdata2_pad, pwdata3_pad, pwdata4_pad, pwdata5_pad, pwdata6_pad, pwdata7_pad, pwdata8_pad, pwdata9_pad]
+PAD_EAST: [pwdata10_pad, pwdata11_pad, pwdata12_pad, pwdata13_pad, pwdata14_pad, pwdata15_pad, pwdata16_pad, pwdata17_pad, pwdata18_pad, pwdata19_pad, pwdata20_pad, pwdata21_pad, pwdata22_pad, pwdata23_pad, pwdata24_pad, pwdata25_pad, pwdata26_pad, pwdata27_pad, pwdata28_pad, pwdata29_pad, pwdata30_pad]
+PAD_NORTH: [pwdata31_pad, rx_pad, prdata0_pad, prdata1_pad, prdata2_pad, prdata3_pad, prdata4_pad, prdata5_pad, prdata6_pad, prdata7_pad, prdata8_pad, prdata9_pad, prdata10_pad, prdata11_pad, prdata12_pad, prdata13_pad, prdata14_pad, prdata15_pad, prdata16_pad, prdata17_pad, prdata18_pad]
+PAD_WEST: [prdata19_pad, prdata20_pad, prdata21_pad, prdata22_pad, prdata23_pad, prdata24_pad, prdata25_pad, prdata26_pad, prdata27_pad, prdata28_pad, prdata29_pad, prdata30_pad, prdata31_pad, pready_pad, pslverr_pad, tx_pad, vdd_pad, vss_pad, iovdd_pad, iovss_pad]
+
+PNR_SDC_FILE: dir::chip_top.sdc
+SIGNOFF_SDC_FILE: dir::chip_top.sdc
+FALLBACK_SDC: dir::chip_top.sdc
+
+VDD_NETS:
+- VDD
+GND_NETS:
+- VSS
+
+CLOCK_PORT: clk_PAD
+CLOCK_NET: clk_pad/p2c
+CLOCK_PERIOD: 20
+
+FP_SIZING: absolute
+DIE_AREA: [0, 0, 2400, 2400]
+CORE_AREA: [850, 850, 1550, 1550]
+PL_TARGET_DENSITY_PCT: 10
+GRT_ALLOW_CONGESTION: true
+PDN_CORE_RING: true
+PDN_CORE_RING_CONNECT_TO_PADS: true
+PAD_BONDPAD_NAME: null
+PAD_PLACE_IO_TERMINALS: ["sg13g2_IOPadIn/pad", "sg13g2_IOPadOut4mA/pad"]
+
+RUN_LINTER: true
+RUN_EQY: false
+RUN_VERILATOR: true
+ROUTING_CORES: 2

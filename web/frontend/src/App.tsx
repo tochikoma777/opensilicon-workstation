@@ -2,13 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchFlow } from "./api";
 import AgentView from "./AgentView";
 import ArtifactsView from "./ArtifactsView";
+import CommandPalette, { type CommandItem } from "./CommandPalette";
 import CompareView from "./CompareView";
 import DiagnosticsView from "./DiagnosticsView";
+import EvidenceView from "./EvidenceView";
 import FlowView from "./FlowView";
 import LayoutView from "./LayoutView";
 import LogsView from "./LogsView";
 import ReviewView from "./ReviewView";
-import type { FlowProjection } from "./types";
+import TraceabilityView from "./TraceabilityView";
+import type { FlowNode, FlowProjection } from "./types";
 
 type Tab =
   | "flow"
@@ -18,7 +21,9 @@ type Tab =
   | "agent"
   | "compare"
   | "diagnostics"
-  | "layout";
+  | "layout"
+  | "traceability"
+  | "evidence";
 
 const TABS: Tab[] = [
   "flow",
@@ -29,6 +34,8 @@ const TABS: Tab[] = [
   "compare",
   "diagnostics",
   "layout",
+  "traceability",
+  "evidence",
 ];
 
 interface UiState {
@@ -84,6 +91,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
   const [permission, setPermission] = useState<string>(
     typeof Notification !== "undefined" ? Notification.permission : "unsupported",
   );
@@ -140,6 +149,22 @@ export default function App() {
   }, [runId, tab]);
 
   useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+      } else if (event.key === "Escape") {
+        setPaletteOpen(false);
+      } else if (event.key === "/" && !(event.target instanceof HTMLInputElement)) {
+        event.preventDefault();
+        setPaletteOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
     previousStatuses.current = {};
     setNotifications([]);
     setTab(loadTab(runId));
@@ -166,6 +191,32 @@ export default function App() {
   };
 
   const unreadCount = notifications.filter((item) => !item.read).length;
+  const paletteItems: CommandItem[] = [
+    ...TABS.map((item) => ({
+      id: `tab-${item}`,
+      label: `打开 ${item[0].toUpperCase() + item.slice(1)} 屏`,
+      hint: "切换屏幕",
+      action: () => setTab(item),
+    })),
+    {
+      id: "refresh",
+      label: "刷新当前 Run",
+      hint: "重新拉取投影",
+      action: () => setRefreshToken((value) => value + 1),
+    },
+    {
+      id: "notifications",
+      label: "打开通知抽屉",
+      hint: "查看通知队列",
+      action: () => setNotifyOpen(true),
+    },
+    {
+      id: "help",
+      label: "快捷键帮助",
+      hint: "⌘K / Ctrl+K 打开命令面板，Esc 关闭，/ 聚焦搜索",
+      action: () => setNotifyOpen(true),
+    },
+  ];
 
   return (
     <div className="app-shell">
@@ -173,8 +224,8 @@ export default function App() {
         <div>
           <h1>OpenSilicon Workstation</h1>
           <p>
-            M2 projections: Flow · Review · Logs · Artifacts · Agent · Compare ·
-            Diagnostics · Layout
+            M3 screens: Flow · Review · Logs · Layout · Compare · Diagnostics ·
+            Traceability · Evidence · Agent（9 核心屏 + 抽屉 + ⌘K）
           </p>
         </div>
         <div className="run-controls">
@@ -194,6 +245,13 @@ export default function App() {
           </button>
           <button
             type="button"
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={() => setPaletteOpen(true)}
+          >
+            ⌘K 命令
+          </button>
+          <button
+            type="button"
             className="notify-button"
             onClick={() => setNotifyOpen((value) => !value)}
             aria-label="通知"
@@ -206,7 +264,7 @@ export default function App() {
         </div>
       </header>
       {notifyOpen && (
-        <aside className="notification-panel" aria-label="通知队列">
+        <aside className="notification-panel drawer" role="dialog" aria-label="通知抽屉">
           {notifications.length === 0 ? (
             <p>暂无通知</p>
           ) : (
@@ -246,7 +304,12 @@ export default function App() {
       </nav>
       <main>
         {tab === "flow" && (
-          <FlowView flow={flow} loading={loading} error={error} />
+          <FlowView
+            flow={flow}
+            loading={loading}
+            error={error}
+            onSelectNode={(node) => setSelectedNode(node)}
+          />
         )}
         {tab === "review" && (
           <ReviewView runId={runId} refreshToken={refreshToken} />
@@ -269,7 +332,30 @@ export default function App() {
         {tab === "layout" && (
           <LayoutView runId={runId} refreshToken={refreshToken} />
         )}
+        {tab === "traceability" && (
+          <TraceabilityView runId={runId} refreshToken={refreshToken} />
+        )}
+        {tab === "evidence" && (
+          <EvidenceView runId={runId} refreshToken={refreshToken} />
+        )}
       </main>
+      {selectedNode && (
+        <aside className="drawer stage-drawer" role="dialog" aria-label="Stage detail drawer">
+          <button type="button" onClick={() => setSelectedNode(null)}>
+            关闭
+          </button>
+          <h3>{selectedNode.id} · {selectedNode.title}</h3>
+          <dl>
+            <dt>状态</dt><dd>{selectedNode.status}</dd>
+            <dt>尝试</dt><dd>{selectedNode.attempt}</dd>
+            <dt>分组</dt><dd>{selectedNode.group}</dd>
+            <dt>类型</dt><dd>{selectedNode.display_kind}</dd>
+            <dt>STALE 原因</dt><dd>{selectedNode.stale_reason ?? "—"}</dd>
+            <dt>批准</dt><dd>{JSON.stringify(selectedNode.approval)}</dd>
+          </dl>
+        </aside>
+      )}
+      <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

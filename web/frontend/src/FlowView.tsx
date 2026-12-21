@@ -5,6 +5,7 @@ interface FlowViewProps {
   flow: FlowProjection | null;
   loading: boolean;
   error: string | null;
+  onSelectNode?: (node: FlowNode) => void;
 }
 
 interface EdgePath {
@@ -31,10 +32,12 @@ function NodeCard({
   node,
   checkpoints,
   registerRef,
+  onSelect,
 }: {
   node: FlowNode;
   checkpoints: FlowNode[];
   registerRef: (id: string, element: HTMLElement | null) => void;
+  onSelect?: (node: FlowNode) => void;
 }) {
   const classes = [
     "flow-node",
@@ -51,6 +54,16 @@ function NodeCard({
       data-node-id={node.id}
       data-status={node.status}
       data-display-kind={node.display_kind}
+      role="button"
+      tabIndex={0}
+      aria-label={`${node.id} ${node.title} ${node.status}`}
+      onClick={() => onSelect?.(node)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect?.(node);
+        }
+      }}
     >
       <div className="node-content">
         <div className="node-heading">
@@ -91,7 +104,7 @@ function NodeCard({
   );
 }
 
-export default function FlowView({ flow, loading, error }: FlowViewProps) {
+export default function FlowView({ flow, loading, error, onSelectNode }: FlowViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const [paths, setPaths] = useState<EdgePath[]>([]);
@@ -255,6 +268,7 @@ export default function FlowView({ flow, loading, error }: FlowViewProps) {
                             node={node}
                             checkpoints={checkpointsByParent.get(node.id) ?? []}
                             registerRef={registerRef}
+                            onSelect={onSelectNode}
                           />
                         ))}
                     </div>
