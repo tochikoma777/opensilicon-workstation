@@ -3,7 +3,7 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.9 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-21
+> **当前版本**：v0.10 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
@@ -36,6 +36,9 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | M1 真实证据生成（fixture 接口测试，非 LLM） | `.venv/bin/python -m ci.run_m1_evidence` |
 | 本地 LLM 评测（Ollama 真实探测 / fixture 接口测试） | `.venv/bin/python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm-eval-ollama.json` |
 | kepler-formal L1 评估（仅报告，不进硬验收） | `.venv/bin/python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json` |
+| M2 真实证据（fixture NoiseProfile 非真实 T 标定） | `.venv/bin/python -m ci.run_m2_evidence` |
+| 噪声标定输出 NoiseProfile | `.venv/bin/python -m ci.calibrate_noise --design uart_apb --pdk sky130a --profile-output evidence/m2/noise-profile.json <run-json...>` |
+| OpenAI-compatible 端点评测（密钥仅环境变量） | `.venv/bin/python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:8000/v1 --output evidence/m2/local-llm-eval-openai-compatible.json` |
 
 > 前端没有独立 lint 脚本；`run build` 先执行 `tsc --noEmit` 再做 Vite 构建，类型检查即门禁。
 
@@ -45,11 +48,11 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 
 ## 1. 这个仓库是什么
 
-> 阶段 1（M0）已实现 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`、`pdk_configs/`、`deploy/`；阶段 2（M1）已实现 `agents/`、输入映射矩阵与 S0 双模式、结构化审查批注/Review 屏、Agent 活动屏 v1 与本地 LLM/kepler-formal 评估脚本；FixLoop 受控回边、完整噪声带 Compare/Layout/Diagnostics 全套、IHP full-chip、SBOM 与 `docker compose up` 仍未实现（M2~M3）。
+> 阶段 1（M0）已实现 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`、`pdk_configs/`、`deploy/`；阶段 2（M1）已实现 `agents/`、输入映射矩阵与 S0 双模式、结构化审查批注/Review 屏、Agent 活动屏 v1 与本地 LLM/kepler-formal 评估脚本；阶段 3（M2）已实现 FixLoop 受控回边/预算与事件、噪声纪律/Criterion Evaluator、Compare 噪声带、Diagnostics 引擎与屏、Layout v1 投影与屏、S2'/S5b 独立编码、OpenAI-compatible provider 与 M2 证据脚本；IHP full-chip、SBOM、`docker compose up`、离线模式、Evidence 屏与 KLayout 真实瓦片栅格化/Playwright E2E 仍未实现（M3）。
 
-- 当前代码里程碑 tag 为 `v0.2.0-m1`（阶段 2 M1 已完成，待负责人验收）；阶段 2 八段验收报告已归档到 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`；下一阶段 M2 任务卡 `docs/任务卡/任务卡-阶段3-M2物理段闭环.md` 已写好（待执行），Agent 不自行进入 M2。
-- `agents/` 为 M1 正式实现（外置提示词 + JSON Schema + 工具边界 + 四层上下文预算 + AgentInvocation/事件审计）；`tests/test_project_skeleton.py` 校验其提示词与 schema 存在。
-- FixLoop 受控回边、完整噪声带 Compare/Layout/Diagnostics、IHP full-chip、`docker compose up`、SBOM 属 M2–M3 范围，不要提前实现或当作现有命令。
+- 当前代码里程碑 tag 为 `v0.3.0-m2`（阶段 3 M2 已完成，待负责人验收；2 项部分完成边界见报告）；阶段 3 八段验收报告已归档到 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`；下一阶段 M3 任务卡 `docs/任务卡/任务卡-阶段4-M3硬化与发布.md` 已写好（待执行），Agent 不自行进入 M3。
+- `agents/` 为 M1 正式实现（外置提示词 + JSON Schema + 工具边界 + 四层上下文预算 + AgentInvocation/事件审计）；`tests/test_project_skeleton.py` 校验其提示词与 schema 存在；M2 `OpenAICompatibleProvider` 密钥仅经环境变量读取、不写报告/不入库。
+- M3 范围（IHP SG13G2 full-chip、双 PDK 对比、SBOM/合规矩阵、`docker compose up`、离线模式、Evidence 屏、KLayout 真实瓦片与 Playwright E2E）不要提前实现或当作现有命令。
 
 OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源 LLM 的人机协同数字芯片开发工作站；输入功能需求，产出开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的完整 GDSII；全流程状态、日志、审查、迭代、证据与交互在 Web UI 完成。
 
@@ -107,7 +110,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 | 路径 | 职责与关键入口 |
 |---|---|
-| `orchestrator/engine.py` | `Orchestrator.handle(command, run_id, payload, idempotency_key)`；12 条命令：`create_run` / `start_run` / `schedule_node` / `start_node` / `record_intent` / `record_result` / `skip_node` / `open_gate` / `submit_review` / `cancel_run` / `invalidate_node` / `change_revision` |
+| `orchestrator/engine.py` | `Orchestrator.handle(command, run_id, payload, idempotency_key)`；16 条命令：`create_run` / `start_run` / `schedule_node` / `start_node` / `record_intent` / `record_result` / `skip_node` / `open_gate` / `submit_review` / `cancel_run` / `invalidate_node` / `change_revision` / `record_noise_profile` / `evaluate_criterion` / `request_back_edge` / `record_diagnosis` |
 | `orchestrator/input_mapping.py` | M1 输入映射矩阵：S0 `generate` / `validate` / `validate_degraded` / `extract_minimal` / `SKIPPED`，S1 `rtl_gen` / `review` / `SKIPPED`；用户原文只读语义与 `skipped_nodes` 编码 |
 | `orchestrator/reviews.py` | 结构化批注锚点（`line_range` / `node`）、`@agent` 指令提取排序、Agent 回应配对与校验 |
 | `orchestrator/event_store.py` | SQLite(WAL) append-only `events` 表 + trigger 禁止 UPDATE/DELETE；`run_seq` 严格 +1；`idempotency_keys` / `command_results` 幂等；`list_events(run_id, last_seq)` 回放 |
@@ -115,15 +118,20 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `orchestrator/dag.py` | `default_dag()` 线性静态流程：S0→G1→S1→G2→S2→S2'→S3→S4→G3→S5→S5b→G4→S6→G5→S7→S8→S9→S10→S11→S12→S13→S14→S15；仅 S0 / S1 / S2' / S5b 可 skip |
 | `orchestrator/contracts/` | `RunManifest` / `RunEvent` / `EvidenceBundle` 校验、canonical JSON + sha256；`ContractError{code, message, detail}`；schema 在 `orchestrator/schemas/`，golden 在 `orchestrator/golden/` |
 | `orchestrator/approvals.py` / `orchestrator/recovery.py` | 批准绑定与按失效拆分（`split_approvals_by_expiry`）；待定 intent 对账的恢复计划（`recovery_plan`） |
+| `orchestrator/noise.py` | `validate_noise_profile` / `evaluate_criterion` 六态与 `clear/detectable/noise` 分档；T 未标定一律 `unevaluated` 且禁止优劣声明 |
+| `orchestrator/diagnostics.py` | `diagnose_failure` L1/L2/L3 诊断、建议操作二次确认、日志尾部 50 行、噪声内不判回归与 T 来源 |
+| `orchestrator/formal.py` | `formal_layer_projection`：S2'/S5b 独立 `SKIPPED`/`not_enabled`/`inconclusive` 编码与形式工具准入边界 |
 | `agents/` | M1 Agent 层：外置提示词 `prompts/*.yaml`、输出 schema `schemas/*.json`、四层上下文预算 `context.py`、工具边界 `tool_boundary.py`、provider（Ollama 真实本机路径 + 明确标注非 LLM 的 fixture）、`runner.py`/`pipeline.py` 事件审计（`AgentContextBuilt` / `ContextTrimmed` / `ModelInvoked` / `ToolCalled` / `SchemaValidated`） |
 | `adapters/base.py` | Adapter 生命周期 `prepare → run → collect → metrics → evidence` |
 | `adapters/librelane/` | 锁定版 LibreLane 3.0.17 容器 adapter（`adapter.yaml` + parser + progress anchors）；未填 `version_pin` / `image_digest` 会拒绝执行 |
 | `adapters/sandbox.py` | 无 shell 的 Docker 沙箱命令（non-root、read-only root、default-deny seccomp `deploy/sandbox/seccomp.json`）、路径 / 命令 / env 白名单、敏感 env 拒绝、HITL 高风险动作闸门 |
 | `osw/` | `python -m osw.cli doctor\|reproduce`；`doctor.py` 环境漂移；`reproduce.py` R1–R4 与自证等级 S0–S3 |
-| `ci/` | `m0_pipeline.py` 真实 `uart_apb` × SKY130A 双跑；`m0_flow.py`、`v2_check.py`、`run_daily_r2.py`、`evidence.py`（自包含 bundle，禁止覆盖历史）、`noise.py` / `calibrate_noise.py`、`r2_sentinel.py`、`license_check.py`、`fetch_pdk.py`、`klayout_geometry_digest.py`；M1：`run_m1_evidence.py`、`evaluate_local_llm.py`、`evaluate_formal.py` |
-| `web/backend/app.py` | `create_app(db_path)` FastAPI；`/health`、`/api/v1/runs/{id}/{flow,logs,events,artifacts,stream,input-mapping,review,agent}`、`POST /api/v1/input-mapping`、`POST /api/v1/runs/{id}/reviews`、`/ws/runs/{id}`；若存在 `web/frontend/dist` 则挂载到 `/` |
-| `web/backend/projection.py` | 只读投影：Flow（含 `input_mapping`/S0/S1 mode）、Logs、Artifacts、Review（批注/指令/回应配对/绑定）、Agent（上下文/裁剪/工具/Token/降级）；3 条回边仅可视化（`enabled: false`），M0 不执行受控回边 |
+| `ci/` | `m0_pipeline.py` 真实 `uart_apb` × SKY130A 双跑；`m0_flow.py`、`v2_check.py`、`run_daily_r2.py`、`evidence.py`（自包含 bundle，禁止覆盖历史）、`noise.py` / `calibrate_noise.py`（`calibrate_noise_profile` + `--profile-output`）、`r2_sentinel.py`、`license_check.py`、`fetch_pdk.py`、`klayout_geometry_digest.py`；M1：`run_m1_evidence.py`、`evaluate_local_llm.py`（ollama/openai_compatible/fixture）、`evaluate_formal.py`；M2：`run_m2_evidence.py` |
+| `web/backend/app.py` | `create_app(db_path)` FastAPI；`/health`、`/api/v1/runs/{id}/{flow,logs,events,artifacts,stream,input-mapping,review,agent,compare,diagnostics,layout}`、`POST /api/v1/input-mapping`、`POST /api/v1/runs/{id}/reviews`、`/ws/runs/{id}`；若存在 `web/frontend/dist` 则挂载到 `/` |
+| `web/backend/projection.py` | 只读投影：Flow（含 `input_mapping`/S0/S1 mode、M2 回边已启用与 FixLoop 摘要）、Logs、Artifacts、Review（批注/指令/回应配对/绑定）、Agent（上下文/裁剪/工具/Token/降级）、Compare（噪声带/可比键/Markdown）、Diagnostics（自动+记录诊断）；3 条回边 M2 已启用受控执行 |
 | `web/frontend/` | React 18 + strict TypeScript + Vite；`FlowView` / `ReviewView` / `LogsView` / `ArtifactsView` / `AgentView` v1 |
+| `web/backend/layout.py` | Layout v1 投影：`.lyp` 解析与 PDK→project→session 覆盖、µm 几何 DRC 校验（拒绝像素键）、网表交叉引用、tile 懒加载计划（cache key=`geometry_digest`）、KLayout 权威渲染器契约（真实瓦片栅格化未实现，转 M3） |
+| `web/frontend/src/{CompareView,DiagnosticsView,LayoutView}.tsx` | M2 新增屏；App 增加通知/状态恢复/分组迷你视图，Logs 断线自动重连 `last_seq` 补齐 |
 | `deploy/copyleft_sources.yaml` / `ci/license_whitelist.yaml` | copyleft 承重件源码获取方式与许可白名单；`license_check` 强制台账 / 版本锁一致 |
 
 ### 4.2 测试文件职责
@@ -138,6 +146,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 - `test_doc_headers.py` / `test_stage_review_gate.py`：文档头八要素、维护日志登记、命令三处一致、任务卡自包含结构
 - `tests/fixtures/`：测试用静态夹具目录（非测试用例）
 - M1：`test_m1_input_mapping.py`、`test_m1_agents.py`、`test_m1_review_agent.py`、`test_m1_e2e.py`：输入映射/S0 双模式、Agent schema/工具边界/上下文预算/审计、Review 与 Agent 投影、端到端证据链
+- M2：`test_m2_core.py`、`test_m2_projections.py`、`test_m2_e2e.py`：噪声纪律/Criterion、受控回边/预算/STALE/ApprovalExpired、诊断引擎/二次确认、Compare 噪声带、Layout `.lyp`/µm DRC/像素拒绝、形式层独立编码、OpenAI-compatible provider、M2 证据与 REST 回放最小 E2E
 
 ### 4.3 环境与产物边界
 
@@ -171,6 +180,6 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 ## 7. 空态登记
 
-- `—`：代码 tag 已产生 `v0.1.0-m0` / `v0.2.0-m1` · 业务签核覆盖率 · 噪声阈值 T（延后 M2）· 本项目实测数据已回填部分，未测项仍留空 · 后续阶段 `/end` 验收报告（阶段 -1/0/1/2 已归档）· 成本账单。
-- 可跑测试包括 M0 契约、状态机、Adapter、沙箱、CLI、UI 投影、证据/许可/M0 流程测试，以及 M1 输入映射、Agent 契约/治理/工具边界、Review/Agent 投影、M1 e2e 与启动包骨架测试；PR CI（`.github/workflows/pr-smoke.yml`）安装锁定依赖后跑全部单测 + 门禁 + 冒烟 + license-check + M1 证据生成（远端运行尚未观测），`.github/workflows/daily-r2.yml` 跑每日 R2/证据（远端定时运行尚未观测）。
+- `—`：代码 tag 已产生 `v0.1.0-m0` / `v0.2.0-m1` / `v0.3.0-m2` · 业务签核覆盖率 · 噪声阈值 T（M2 未获得，转 M3 收口）· 本项目实测数据已回填部分，未测项仍留空 · 后续阶段 `/end` 验收报告（阶段 -1/0/1/2/3 已归档）· 成本账单。
+- 可跑测试包括 M0 契约、状态机、Adapter、沙箱、CLI、UI 投影、证据/许可/M0 流程测试，M1 输入映射、Agent 契约/治理/工具边界、Review/Agent 投影、M1 e2e，以及 M2 核心/投影/最小 E2E 测试（当前 214 passed）；PR CI（`.github/workflows/pr-smoke.yml`）安装锁定依赖后跑全部单测 + 门禁 + 冒烟 + license-check + M1/M2 证据生成（远端运行尚未观测），`.github/workflows/daily-r2.yml` 跑每日 R2/证据（远端定时运行尚未观测）。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。

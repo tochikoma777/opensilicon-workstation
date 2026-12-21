@@ -1,15 +1,15 @@
 # 本地 LLM 评测报告（M1）
 
 > **文件名**：本地LLM评测报告.md（固定，不带版本号）
-> **当前版本**：v0.2 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-20
+> **当前版本**：v0.3 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` §8 · `docs/决策台账.md` D9 / D11
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：M1 本地开源 LLM 最小接入真实验证到了什么、边界是什么
 
 ## 1. 接入路径（已实现）
 
-- 代码：`agents/providers.py` 的 `OllamaProvider`（本机 `http://127.0.0.1:11434`，零付费、零云外联）与 `FixtureProvider`（确定性离线接口测试 provider，**不是 LLM**）。
-- 评测 CLI：`python -m ci.evaluate_local_llm --provider {ollama|fixture} --model <name> --temperature <t> --seed <s> --output <json>`。
+- 代码：`agents/providers.py` 的 `OllamaProvider`（本机 `http://127.0.0.1:11434`，零付费、零云外联）、`OpenAICompatibleProvider`（M2/D18：`base_url` + 环境变量密钥、不入库不写报告，兼容 vLLM/Ollama/LM Studio/自备 API）与 `FixtureProvider`（确定性离线接口测试 provider，**不是 LLM**）。
+- 评测 CLI：`python -m ci.evaluate_local_llm --provider {ollama|openai_compatible|fixture} --model <name> --base-url <url> --api-key-env <env> --temperature <t> --seed <s> --output <json>`。
 - 审计：每次调用记录 `provider` / `model` / `temperature` / `seed` / `prompt_template_hash` / `prompt_tokens` / `completion_tokens` / `cost_est` 到 `ModelInvoked` 事件；`AgentContextBuilt` / `ContextTrimmed` / `SchemaValidated` 同样落入 append-only 事件表。
 - 两条样本：`spec_review_uart`（S0 validate）与 `rtl_gen_feedback`（S1 RTLGen + 1 条 `@agent` 指令配对回应）。
 
@@ -33,11 +33,17 @@
 - 证据文件：`evidence/m1/local-llm-eval-fixture.json`、`evidence/m1/evidence.json`（run_id=`m1-evidence-001`，14 条事件，含 `AgentContextBuilt` / `ContextTrimmed` / `SchemaValidated` / `ModelInvoked`）。
 - 边界：fixture 是确定性离线接口测试 provider，**不是 LLM**；其样本输出仅证明 Agent 契约、JSON Schema、反馈-回应配对、上下文裁剪与事件审计链路可运行，不代表模型质量或真实 LLM 指标，不用于 E2E 或 LLM 功能正确性担保。fixture 的 `prompt_tokens` / `completion_tokens` 为 `agents/context.py::estimate_tokens` 的启发式估算（ceil(chars/4)），仅用于接口与事件链验证，不是真实 tokenizer 计数或 LLM 指标。
 
+### 2.3 M2 OpenAI-compatible endpoint 探测（结果：未获得）
+
+- 命令：`.venv/bin/python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:9/unreachable --api-key-env OSW_OPENAI_API_KEY --output evidence/m2/local-llm-eval-openai-compatible.json`
+- 实际结果（2026-12-21T13:38:23Z）：`status=unavailable`、`provider_kind=openai_compatible_endpoint`、`api_key_present=false`；`reason: openai-compatible endpoint unreachable: <urlopen error [Errno 111] Connection refused>`；未编造任何输出/token，密钥未出现在报告中。
+- 边界：**未获得 + 原因**：本机未运行可用 OpenAI-compatible 端点或 7B 级及以上本地模型；V8 保持不通过（provider 测试覆盖可用路径与密钥不泄漏，接口测试不等同真实模型能力评测）。
+
 ## 3. 未获得项（诚实登记）
 
 | 项 | 状态 |
 |---|---|
-| 真实本地模型样本输出 / 质量对比 | 未获得 + 原因：本机无可用本地 LLM 服务/权重 |
+| 真实本地模型 / OpenAI-compatible 端点样本输出与质量对比 | 未获得 + 原因：本机无可用本地 LLM 服务/权重或已配置端点；M2 探测记录 unavailable（`evidence/m2/local-llm-eval-openai-compatible.json`） |
 | 真实模型 token 与延迟 | 未获得 + 原因：Ollama 未运行，未产生调用 |
 | 本地 LLM 最低硬件配置实测 | 未获得 + 原因：无本地模型可测；设计方案 §8 预算仍为设计预算 |
 | 付费 API 成本 | 不适用：M1 不采购付费依赖、零项目付费支出 |

@@ -1,7 +1,7 @@
 # 贡献指南
 
 > **文件名**：CONTRIBUTING.md（固定，不带版本号）
-> **当前版本**：v0.6 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-20
+> **当前版本**：v0.7 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么参与、提交规范是什么
@@ -14,7 +14,7 @@
 | 运行链路 | 100% 免费/开源工具与库；项目本体 Apache-2.0 |
 | 资源基线 | 见《决策台账》D11 与《设计方案》§9（设计预算，非实测；M0 实测后公示）；普通笔记本可跑 |
 | 本地依赖（M0） | Python 3.13 + `requirements.lock.txt`；Node 18+ 构建前端；Docker；Sky130A PDK（`python -m ci.fetch_pdk`） |
-| 本地依赖（M1） | 同上；`agents/prompts/*.yaml` 与 `agents/schemas/*.json` 随仓库；本地 LLM 可选 Ollama（零付费、零外联）；kepler-formal 仅评估报告、未进入主链路 |
+| 本地依赖（M1/M2） | 同上；`agents/prompts/*.yaml` 与 `agents/schemas/*.json` 随仓库；本地 LLM 可选 Ollama 或 OpenAI-compatible 端点（密钥仅环境变量、不入库）；kepler-formal 仅评估报告、未进入主链路；M2 证据用 fixture NoiseProfile 明确非真实 T 标定 |
 | 版本锁 | LibreLane `v0.1.0-m0` 镜像 `sha256:167734...`、PDK volare `8afc834...`；详见 `docs/licenses.md` |
 | LLM | 本地开源权重 + vLLM/Ollama 为零费用零外联路径；商业 API 由贡献者自行承担并需明确数据去向 |
 
@@ -36,9 +36,11 @@ python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4
 python -m ci.run_m1_evidence                                              # M1 fixture 接口测试运行证据（非 LLM）
 python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm-eval-ollama.json
 python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json
+python -m ci.run_m2_evidence                                              # M2 真实运行证据（fixture 噪声阈值，非真实 T）
+python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:8000/v1 --output evidence/m2/local-llm-eval-openai-compatible.json
 ```
 
-真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`；阶段 2 M1 已完成（tag `v0.2.0-m1`，待负责人验收），证据见 `evidence/m1/` 与 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`。
+真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`；阶段 2 M1 已完成（tag `v0.2.0-m1`），证据见 `evidence/m1/` 与 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`；阶段 3 M2 已完成（tag `v0.3.0-m2`，待负责人验收），证据见 `evidence/m2/` 与 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`。
 
 ## 门禁
 
@@ -47,7 +49,7 @@ python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json
 - 任何「改善/退化」声明附相对实测噪声阈值 T 的位置；T 未标定禁展示「优于/劣于」。
 - `license-check` 白名单 + 每次 release 发布 SBOM；M 级依赖须满足「许可证白名单 + `docker compose up` 后无需手动构建 + CI 独立 smoke test」三条。
 - 沙箱与工具边界为安全基线，全部基线纳入 V6 自动化测试；密钥不进仓库 / 日志 / 报告。
-- M1 Agent 输出须通过 JSON Schema 校验、工具白名单/路径/命令/env 边界与四层上下文预算；LLM 不可用时降级人工模式，不假装通过；fixture provider 必须显式标注非 LLM，不把 fixture 数据当真实 LLM 指标。
+- M1 Agent 输出须通过 JSON Schema 校验、工具白名单/路径/命令/env 边界与四层上下文预算；LLM 不可用时降级人工模式，不假装通过；fixture provider 与 fixture NoiseProfile 必须显式标注边界，不把 fixture 数据当真实 LLM 或真实 T 标定。M2 OpenAI-compatible provider 密钥仅经环境变量读取，不写入仓库/日志/报告。
 - 发布达标：V1~V8 全绿 + 3 名外部试用者按文档独立完成 US-1，才允许打 v1.0。
 
 ## 提交规范

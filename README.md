@@ -1,7 +1,7 @@
 # OpenSilicon Workstation（OSW）
 
 > **文件名**：README.md（固定，不带版本号）
-> **当前版本**：v0.7 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-20
+> **当前版本**：v0.8 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` · `docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么安装、怎么跑、怎么贡献
@@ -19,11 +19,11 @@
 
 ## 五分钟上手
 
-> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）与阶段 2 = M1 规格与生成（已完成，tag `v0.2.0-m1`，待负责人验收）。M0 含真实 `uart_apb` × SKY130A 流程与 R2 证据包；M1 含输入映射矩阵/S0 双模式、SpecReview/RTLGen/TestGen、审查批注与 Review/Agent 屏、本地 LLM/kepler-formal 评估报告。以下命令在项目根目录执行，推荐先激活 `.venv`：
+> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）、阶段 2 = M1 规格与生成（tag `v0.2.0-m1`）与阶段 3 = M2 物理段闭环（tag `v0.3.0-m2`，待负责人验收；2 项部分完成边界见验收报告）。M2 含 FixLoop/受控回边、噪声纪律、Compare/Diagnostics/Layout v1 投影与屏、形式层独立编码、OpenAI-compatible provider 与 M2 证据。以下命令在项目根目录执行，推荐先激活 `.venv`：
 
 ```bash
 python -m pip install --constraint requirements.lock.txt -e '.[test]'   # 锁定依赖
-python -m pytest tests/ -q                                              # 全部测试（当前 199 passed）
+python -m pytest tests/ -q                                              # 全部测试（当前 214 passed）
 python tests/smoke_bootstrap.py                                         # 启动包冒烟
 python -m ci.license_check --json                                       # 许可证/版本锁检查
 python -m ci.fetch_pdk --pdk-root pdk                                   # 拉取并校验 Sky130A
@@ -33,6 +33,9 @@ OSW_THREADS=4 python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4
 python -m ci.run_m1_evidence                                            # M1 真实运行证据（fixture 接口测试，非 LLM）
 python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm-eval-ollama.json
 python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json
+python -m ci.run_m2_evidence                                            # M2 真实运行证据（fixture NoiseProfile 非真实 T）
+python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:8000/v1 --output evidence/m2/local-llm-eval-openai-compatible.json
+python -m ci.calibrate_noise --design uart_apb --pdk sky130a --profile-output evidence/m2/noise-profile.json <runs...>
 npm --prefix web/frontend run build                                     # 前端生产构建
 ```
 
@@ -44,16 +47,19 @@ npm --prefix web/frontend run build                                     # 前端
 
 M1 真实运行证据（2026-12-20）：`evidence/m1/` 含 run_id=`m1-evidence-001` 的 14 条事件、输入映射投影、Review 批注/回应配对、Agent 活动投影与 `spec_review.json`；provider=`fixture` 是明确标注的离线接口测试 provider（不是 LLM）。本地 Ollama 真实探测不可用（未安装/未运行），详见 `docs/记录/本地LLM评测报告.md`；kepler-formal 未安装，仅报告不进入硬验收，详见 `docs/记录/kepler-formal-L1评估报告.md`。
 
+M2 真实运行证据（2026-12-21）：`evidence/m2/` 含 run_id=`m2-evidence-001` 的 78 条事件、FixLoop/受控回边/NoiseSuppressed、Compare/Diagnostics/Layout/Formal 投影与 OpenAI-compatible unavailable 报告；fixture NoiseProfile 明确非真实 T 标定，V3/V8 保持不通过。真实 T 标定未获得 + 原因：需 ≥11 次等价变体全流程运行；详见 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`。
+
 ## 实测结果
 
 | 方法 | 指标 | 边界 |
 |---|---|---|
 | M0 `uart_apb` × SKY130A 双跑 | DRC=0、LVS MATCH、STA 收敛、R2 一致（见阶段 1 验收报告） | 非商业 sign-off 等价；T 未标定 |
 | M1 fixture 运行证据（非 LLM） | 14 事件、SpecReview prompt/completion tokens 1408/105、Review 配对已回应 | 明确标注为接口测试 provider；真实本地 LLM 输出未获得 + 原因：本机无 Ollama/模型 |
+| M2 真实证据（fixture NoiseProfile 非真实 T） | 78 事件/16 类；FixLoop 自动回边 1 次、NoiseSuppressed 1 次、S9 attempt=2；Diagnostics 噪声内不构成回归；Compare 跨 attempt 灰色 within_noise；Layout geometry_digest=`m2-geo-001` | 真实 T 标定未获得 + 原因（V3 不通过）；真实 OpenAI-compatible 端点不可用（V8 不通过）；KLayout 真实瓦片栅格化/Playwright E2E 转 M3 |
 
 ## 面板 / 可视化
 
-前端现有 Flow / Review / Logs / Artifacts / Agent 投影屏（`npm --prefix web/frontend run build` 通过）；完整 9 屏 + 3 抽屉 + ⌘K、`docker compose up` 一键部署仍属后续里程碑。
+前端现有 Flow / Review / Logs / Artifacts / Agent / Compare / Diagnostics / Layout 投影屏（`npm --prefix web/frontend run build` 通过）；完整 9 屏 + 3 抽屉 + ⌘K、Evidence 屏、`docker compose up` 一键部署仍属后续里程碑。
 
 | 图 / 屏 | 回答什么问句 |
 |---|---|

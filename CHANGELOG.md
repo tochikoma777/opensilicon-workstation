@@ -1,11 +1,19 @@
 # CHANGELOG
 
 > **文件名**：CHANGELOG.md（固定，不带版本号）
-> **当前版本**：v0.3 · **对应 tag**：`v0.2.0-m1` · **生成日期**：2026-12-20
+> **当前版本**：v0.4 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：每个 tag 交付了什么
 > CHANGELOG 只记录 tag 交付；无 tag 的文档刷新不记条目。
+
+## v0.3.0-m2 — 2026-12-21
+
+阶段 3 = M2 物理段闭环代码里程碑（代码/测试提交 `ce0b15050ff433348663c4cde2def086b3db0acc`）。
+
+- 交付：FixLoop 三类受控回边（S9→S5 / S10,S11→S6 / S2,S3→S1）+ 1 自动 + N 人工预算 + STALE/ApprovalExpired/NoiseSuppressed 事件；Criterion Evaluator 噪声纪律与 T 未标定禁优劣；Compare 噪声带投影/API/Markdown 导出与 Compare 屏；Diagnostics 引擎（L1/L2/L3、二次确认、日志尾部 50 行、噪声内不判回归）与 Diagnostics 屏；Layout v1 投影（`.lyp` 三层、µm DRC 防像素持久化、网表交叉、geometry_digest 懒加载计划）与 Layout 屏；S2'/S5b 形式层独立 SKIPPED/not_enabled 编码；OpenAI-compatible provider 与 `ci.evaluate_local_llm` 支持；Logs 重连补齐/通知/状态恢复/分组迷你视图；`ci.run_m2_evidence.py` 真实证据与 CI 步骤。
+- 已知问题 / 边界：真实 T 标定未执行（未获得 + 原因：需 ≥11 次等价变体全流程），V3 不通过；M2 证据使用明确标注 fixture NoiseProfile（非真实 T 标定）；OpenAI-compatible 端点不可用（`evidence/m2/local-llm-eval-openai-compatible.json` unavailable），V8 不通过；KLayout 服务端真实瓦片栅格化未执行、Playwright E2E-1~10 未实现（转入 M3 卡）；远端 CI 无 git remote 未观测（L-1）；覆盖率未采集（L-2）；kepler-formal/sby/yosys 未安装，S2'/S5b SKIPPED/not_enabled。
+- 运行证据：`evidence/m2/`（run_id=`m2-evidence-001`，generated_at=`2026-12-21T13:18:06Z`，78 事件/16 类，10 文件；另有 OpenAI-compatible unavailable 报告）；详见 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`。
 
 ## v0.2.0-m1 — 2026-12-20
 
