@@ -1,7 +1,7 @@
 # OpenSilicon Workstation（OSW）
 
 > **文件名**：README.md（固定，不带版本号）
-> **当前版本**：v0.8 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
+> **当前版本**：v0.9 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` · `docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么安装、怎么跑、怎么贡献
@@ -19,11 +19,11 @@
 
 ## 五分钟上手
 
-> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）、阶段 2 = M1 规格与生成（tag `v0.2.0-m1`）与阶段 3 = M2 物理段闭环（tag `v0.3.0-m2`，待负责人验收；2 项部分完成边界见验收报告）。M2 含 FixLoop/受控回边、噪声纪律、Compare/Diagnostics/Layout v1 投影与屏、形式层独立编码、OpenAI-compatible provider 与 M2 证据。以下命令在项目根目录执行，推荐先激活 `.venv`：
+> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）、阶段 2 = M1 规格与生成（tag `v0.2.0-m1`）、阶段 3 = M2 物理段闭环（tag `v0.3.0-m2`）与阶段 4 = M3 硬化与发布（tag `v0.4.0-m3`，待负责人验收；DoD 6 ✅ / 1 ⚠️，V1~V8 5/8 如实未全绿）。M3 含 IHP SG13G2 full-chip GDS（pad ring + seal ring）、双 PDK 可比较契约、SBOM/合规矩阵、compose up 实测、离线证据包、Evidence/Traceability 屏、KLayout 真实瓦片、Playwright E2E-1~10 10/10、Sky130A 11 变体真实 T 标定与 V1~V8 验收脚本。以下命令在项目根目录执行，推荐先激活 `.venv`：
 
 ```bash
 python -m pip install --constraint requirements.lock.txt -e '.[test]'   # 锁定依赖
-python -m pytest tests/ -q                                              # 全部测试（当前 214 passed）
+python -m pytest tests/ -q                                              # 全部测试（当前 238 passed）
 python tests/smoke_bootstrap.py                                         # 启动包冒烟
 python -m ci.license_check --json                                       # 许可证/版本锁检查
 python -m ci.fetch_pdk --pdk-root pdk                                   # 拉取并校验 Sky130A
@@ -36,6 +36,12 @@ python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json
 python -m ci.run_m2_evidence                                            # M2 真实运行证据（fixture NoiseProfile 非真实 T）
 python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:8000/v1 --output evidence/m2/local-llm-eval-openai-compatible.json
 python -m ci.calibrate_noise --design uart_apb --pdk sky130a --profile-output evidence/m2/noise-profile.json <runs...>
+python -m ci.run_m3_evidence                                            # M3 真实运行证据（SBOM/离线包/Evidence/UI audit/V1~V8）
+python -m ci.sbom                                                       # SBOM 与合规矩阵
+python -m ci.run_e2e                                                    # Playwright E2E-1~10（需锁定依赖与浏览器）
+python -m ci.run_noise_calibration --workers 2 --threads 2              # B-1 真实 11 等价变体噪声标定
+python -m ci.run_ihp_fullchip                                           # IHP SG13G2 full-chip（需本地 IHP PDK）
+docker compose -f deploy/docker-compose.yml up -d osw                   # 一键部署（自动构建，无需手动 build）
 npm --prefix web/frontend run build                                     # 前端生产构建
 ```
 
@@ -43,11 +49,13 @@ npm --prefix web/frontend run build                                     # 前端
 
 ## 跑真实实验
 
-已获得真实 M0 运行证据（2026-12-20）：`demo/uart_apb` × SKY130A 两轮 LibreLane 3.0.17 容器化运行，GDS/DRC=0/LVS MATCH/STA/geometry_digest 已生成；证据包位于 `evidence/m0-pass-r1-*`、`evidence/m0-pass-r2-*`，复算 `python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4`。`docker compose up` 仍未实现（M3）；不在此给出不可运行的命令。
+已获得真实 M0 运行证据（2026-12-20）：`demo/uart_apb` × SKY130A 两轮 LibreLane 3.0.17 容器化运行，GDS/DRC=0/LVS MATCH/STA/geometry_digest 已生成；证据包位于 `evidence/m0-pass-r1-*`、`evidence/m0-pass-r2-*`，复算 `python -m osw.cli reproduce m0-pass-r1 --pdk-root pdk --threads 4`。M3 已实现并实测 `docker compose up -d osw`（`/health` 返回 200，见 `evidence/m3/compose-smoke.json`）；未获得项与边界见阶段 4 验收报告。
 
 M1 真实运行证据（2026-12-20）：`evidence/m1/` 含 run_id=`m1-evidence-001` 的 14 条事件、输入映射投影、Review 批注/回应配对、Agent 活动投影与 `spec_review.json`；provider=`fixture` 是明确标注的离线接口测试 provider（不是 LLM）。本地 Ollama 真实探测不可用（未安装/未运行），详见 `docs/记录/本地LLM评测报告.md`；kepler-formal 未安装，仅报告不进入硬验收，详见 `docs/记录/kepler-formal-L1评估报告.md`。
 
-M2 真实运行证据（2026-12-21）：`evidence/m2/` 含 run_id=`m2-evidence-001` 的 78 条事件、FixLoop/受控回边/NoiseSuppressed、Compare/Diagnostics/Layout/Formal 投影与 OpenAI-compatible unavailable 报告；fixture NoiseProfile 明确非真实 T 标定，V3/V8 保持不通过。真实 T 标定未获得 + 原因：需 ≥11 次等价变体全流程运行；详见 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`。
+M2 真实运行证据（2026-12-21）：`evidence/m2/` 含 run_id=`m2-evidence-001` 的 78 条事件、FixLoop/受控回边/NoiseSuppressed、Compare/Diagnostics/Layout/Formal 投影与 OpenAI-compatible unavailable 报告；fixture NoiseProfile 明确非真实 T 标定，V3/V8 保持不通过。
+
+M3 真实运行证据（2026-12-22）：`evidence/m3/` run_id=`m3-evidence-002`（68 事件，含 SBOM/合规矩阵、离线校验、compose up、E2E-1~10 10/10、Traceability 101 边、IHP full-chip pad+seal ring GDS、Sky130A 11 变体 T=[0,0]、V1~V8 5/8 判定）；详见 `docs/记录/验收报告/阶段4-v0.4.0-m3-2026-12-22.md`。
 
 ## 实测结果
 
@@ -59,7 +67,7 @@ M2 真实运行证据（2026-12-21）：`evidence/m2/` 含 run_id=`m2-evidence-0
 
 ## 面板 / 可视化
 
-前端现有 Flow / Review / Logs / Artifacts / Agent / Compare / Diagnostics / Layout 投影屏（`npm --prefix web/frontend run build` 通过）；完整 9 屏 + 3 抽屉 + ⌘K、Evidence 屏、`docker compose up` 一键部署仍属后续里程碑。
+前端现有 9 核心屏（Flow / Review / Logs / Layout / Compare / Diagnostics / Traceability / Evidence / Agent）+ Artifacts 辅助屏、Stage/通知/Evidence/Trace 抽屉与 ⌘K 命令面板（`npm --prefix web/frontend run build` 通过）；Playwright E2E-1~10 10/10；`docker compose up` 一键部署已实测。
 
 | 图 / 屏 | 回答什么问句 |
 |---|---|

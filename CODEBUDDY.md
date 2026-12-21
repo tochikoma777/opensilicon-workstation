@@ -3,7 +3,7 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.10 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
+> **当前版本**：v0.13 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
@@ -39,6 +39,16 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | M2 真实证据（fixture NoiseProfile 非真实 T 标定） | `.venv/bin/python -m ci.run_m2_evidence` |
 | 噪声标定输出 NoiseProfile | `.venv/bin/python -m ci.calibrate_noise --design uart_apb --pdk sky130a --profile-output evidence/m2/noise-profile.json <run-json...>` |
 | OpenAI-compatible 端点评测（密钥仅环境变量） | `.venv/bin/python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:8000/v1 --output evidence/m2/local-llm-eval-openai-compatible.json` |
+| M3 证据生成（SBOM/离线包/Evidence/UI audit/V1~V8 诚实判定） | `.venv/bin/python -m ci.run_m3_evidence` |
+| SBOM 与合规矩阵生成 | `.venv/bin/python -m ci.sbom` |
+| 离线证据包校验 / 打包 | `.venv/bin/python -m ci.offline_bundle verify <bundle_dir>` / `pack <bundle_dir> --output <zip>` |
+| V1~V8 验收判定 | `.venv/bin/python -m ci.v_checks --output evidence/m3/v-checks.json` |
+| UI 验收/性能/无障碍审计 | `.venv/bin/python -m ci.ui_audit` |
+| Playwright E2E 运行（未装依赖时如实 not_obtained） | `.venv/bin/python -m ci.run_e2e` |
+| compose 配置/冒烟检查 | `.venv/bin/python -m ci.compose_smoke` |
+| 真实 11 等价变体噪声标定（B-1） | `.venv/bin/python -m ci.run_noise_calibration --workers 2 --threads 2` |
+| IHP SG13G2 full-chip（Chip flow，pad+seal ring） | `.venv/bin/python -m ci.run_ihp_fullchip` |
+
 
 > 前端没有独立 lint 脚本；`run build` 先执行 `tsc --noEmit` 再做 Vite 构建，类型检查即门禁。
 
@@ -48,11 +58,11 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 
 ## 1. 这个仓库是什么
 
-> 阶段 1（M0）已实现 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`、`pdk_configs/`、`deploy/`；阶段 2（M1）已实现 `agents/`、输入映射矩阵与 S0 双模式、结构化审查批注/Review 屏、Agent 活动屏 v1 与本地 LLM/kepler-formal 评估脚本；阶段 3（M2）已实现 FixLoop 受控回边/预算与事件、噪声纪律/Criterion Evaluator、Compare 噪声带、Diagnostics 引擎与屏、Layout v1 投影与屏、S2'/S5b 独立编码、OpenAI-compatible provider 与 M2 证据脚本；IHP full-chip、SBOM、`docker compose up`、离线模式、Evidence 屏与 KLayout 真实瓦片栅格化/Playwright E2E 仍未实现（M3）。
+> 阶段 1（M0）已实现 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`、`pdk_configs/`、`deploy/`；阶段 2（M1）已实现 `agents/`、输入映射矩阵与 S0 双模式、结构化审查批注/Review 屏、Agent 活动屏 v1 与本地 LLM/kepler-formal 评估脚本；阶段 3（M2）已实现 FixLoop 受控回边/预算与事件、噪声纪律/Criterion Evaluator、Compare 噪声带、Diagnostics 引擎与屏、Layout v1 投影与屏、S2'/S5b 独立编码、OpenAI-compatible provider 与 M2 证据脚本；阶段 4（M3，进行中）已实现 PDKAdapter/IHP 配置（锁定 IHP-Open-PDK `c4b8b4...`）、SBOM/合规矩阵、compose up 实测、离线包、Evidence/Traceability 屏、KLayout 真实服务端瓦片、Playwright E2E-1~10（10/10）、B-1 真实 11 变体标定（Sky130A T=[0,0]）、IHP full-chip GDS（83 pads + seal ring）与 `evidence/m3/`（run_id=`m3-evidence-002`，V1~V8 5/8：V2/V3/V4/V5/V6）；未获得：IHP NoiseProfile 标定（V7 剩余）、V1 的 KLayout LVS 双跑/业务 line/cond 覆盖率、真实本地 LLM（8GB 显存硬件阻塞，V8）；M4 未开始。
 
-- 当前代码里程碑 tag 为 `v0.3.0-m2`（阶段 3 M2 已完成，待负责人验收；2 项部分完成边界见报告）；阶段 3 八段验收报告已归档到 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`；下一阶段 M3 任务卡 `docs/任务卡/任务卡-阶段4-M3硬化与发布.md` 已写好（待执行），Agent 不自行进入 M3。
+- 当前最新代码里程碑 tag 为 `v0.4.0-m3`（阶段 4 M3 已完成，待负责人验收）；阶段 5 任务卡 `docs/任务卡/任务卡-阶段5-M4社区化.md` 状态为待执行；Agent 不得自行进入 M4 或打 tag。
 - `agents/` 为 M1 正式实现（外置提示词 + JSON Schema + 工具边界 + 四层上下文预算 + AgentInvocation/事件审计）；`tests/test_project_skeleton.py` 校验其提示词与 schema 存在；M2 `OpenAICompatibleProvider` 密钥仅经环境变量读取、不写报告/不入库。
-- M3 范围（IHP SG13G2 full-chip、双 PDK 对比、SBOM/合规矩阵、`docker compose up`、离线模式、Evidence 屏、KLayout 真实瓦片与 Playwright E2E）不要提前实现或当作现有命令。
+- M3 已完成待验收：命令见 §0；IHP NoiseProfile、V1 双跑 LVS/coverage、本地 LLM（8GB 显存不足）仍须标「未获得/未通过 + 原因」，不得伪造。M4（V9/V10、WASM 版图 adapter、社区化）不要提前实现。
 
 OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源 LLM 的人机协同数字芯片开发工作站；输入功能需求，产出开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的完整 GDSII；全流程状态、日志、审查、迭代、证据与交互在 Web UI 完成。
 
@@ -106,7 +116,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | 定稿门禁 / 变更溯源 | `python -m pytest tests/test_stage_review_gate.py -q`；变更溯源记录每条含来源 / 真实性证据 / 正优化判定 / 裁决状态；任一失败即停下 |
 | `.codebuddy/commands/` | `/start` / `/end` 边界（无卡→停、挂起→停、失败→停、未开始下一阶段）不得删 |
 
-### 4.1 当前已实现代码地图（M0+M1，tag `v0.2.0-m1`）
+### 4.1 当前已实现代码地图（M0+M2，tag `v0.3.0-m2`）
 
 | 路径 | 职责与关键入口 |
 |---|---|
@@ -121,7 +131,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `orchestrator/noise.py` | `validate_noise_profile` / `evaluate_criterion` 六态与 `clear/detectable/noise` 分档；T 未标定一律 `unevaluated` 且禁止优劣声明 |
 | `orchestrator/diagnostics.py` | `diagnose_failure` L1/L2/L3 诊断、建议操作二次确认、日志尾部 50 行、噪声内不判回归与 T 来源 |
 | `orchestrator/formal.py` | `formal_layer_projection`：S2'/S5b 独立 `SKIPPED`/`not_enabled`/`inconclusive` 编码与形式工具准入边界 |
-| `agents/` | M1 Agent 层：外置提示词 `prompts/*.yaml`、输出 schema `schemas/*.json`、四层上下文预算 `context.py`、工具边界 `tool_boundary.py`、provider（Ollama 真实本机路径 + 明确标注非 LLM 的 fixture）、`runner.py`/`pipeline.py` 事件审计（`AgentContextBuilt` / `ContextTrimmed` / `ModelInvoked` / `ToolCalled` / `SchemaValidated`） |
+| `agents/` | M1 Agent 层：外置提示词加载 `prompts.py` + `prompts/*.yaml`、契约 `contracts.py`、输出 schema `schemas/*.json`、四层上下文预算 `context.py`、工具边界 `tool_boundary.py`、provider（Ollama 真实本机路径 + 明确标注非 LLM 的 fixture）、`runner.py`/`pipeline.py` 事件审计（`AgentContextBuilt` / `ContextTrimmed` / `ModelInvoked` / `ToolCalled` / `SchemaValidated`） |
 | `adapters/base.py` | Adapter 生命周期 `prepare → run → collect → metrics → evidence` |
 | `adapters/librelane/` | 锁定版 LibreLane 3.0.17 容器 adapter（`adapter.yaml` + parser + progress anchors）；未填 `version_pin` / `image_digest` 会拒绝执行 |
 | `adapters/sandbox.py` | 无 shell 的 Docker 沙箱命令（non-root、read-only root、default-deny seccomp `deploy/sandbox/seccomp.json`）、路径 / 命令 / env 白名单、敏感 env 拒绝、HITL 高风险动作闸门 |
@@ -130,9 +140,22 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `web/backend/app.py` | `create_app(db_path)` FastAPI；`/health`、`/api/v1/runs/{id}/{flow,logs,events,artifacts,stream,input-mapping,review,agent,compare,diagnostics,layout}`、`POST /api/v1/input-mapping`、`POST /api/v1/runs/{id}/reviews`、`/ws/runs/{id}`；若存在 `web/frontend/dist` 则挂载到 `/` |
 | `web/backend/projection.py` | 只读投影：Flow（含 `input_mapping`/S0/S1 mode、M2 回边已启用与 FixLoop 摘要）、Logs、Artifacts、Review（批注/指令/回应配对/绑定）、Agent（上下文/裁剪/工具/Token/降级）、Compare（噪声带/可比键/Markdown）、Diagnostics（自动+记录诊断）；3 条回边 M2 已启用受控执行 |
 | `web/frontend/` | React 18 + strict TypeScript + Vite；`FlowView` / `ReviewView` / `LogsView` / `ArtifactsView` / `AgentView` v1 |
-| `web/backend/layout.py` | Layout v1 投影：`.lyp` 解析与 PDK→project→session 覆盖、µm 几何 DRC 校验（拒绝像素键）、网表交叉引用、tile 懒加载计划（cache key=`geometry_digest`）、KLayout 权威渲染器契约（真实瓦片栅格化未实现，转 M3） |
+| `web/backend/layout.py` | Layout 投影：`.lyp` 解析与 PDK→project→session 覆盖、µm 几何 DRC 校验（拒绝像素键）、网表交叉引用、tile 懒加载计划（cache key=`geometry_digest`）；真实瓦片渲染见 `layout_tiles.py` |
 | `web/frontend/src/{CompareView,DiagnosticsView,LayoutView}.tsx` | M2 新增屏；App 增加通知/状态恢复/分组迷你视图，Logs 断线自动重连 `last_seq` 补齐 |
 | `deploy/copyleft_sources.yaml` / `ci/license_whitelist.yaml` | copyleft 承重件源码获取方式与许可白名单；`license_check` 强制台账 / 版本锁一致 |
+
+| `adapters/pdk.py` | `PDKAdapter`：`signoff_deck_inventory()`、`can_compare()`；`pdk_configs/ihp_sg13g2/pdk.yaml` digest 未获得显式标注 |
+| `ci/dual_pdk_compare.py` | `compare_pdk_runs`：跨 PDK 仅并排与各自 NoiseProfile 签核，禁止优于/劣于 |
+| `ci/sbom.py` / `ci/offline_bundle.py` / `ci/compose_smoke.py` | SBOM+合规矩阵（E3 不进确定字段）、离线包 pack/verify、compose 配置冒烟 |
+| `ci/klayout_tile_render.py` + `web/backend/layout_tiles.py` | 锁定 LibreLane 容器内 KLayout headless 瓦片栅格化；`/api/v1/runs/{id}/layout/tiles/{layer}/{z}/{x}/{y}.png`；内存缓存 key=`geometry_digest` |
+| `web/backend/evidence.py` | Evidence 四段式卡片/SR 徽标/ci-bot 可见/离线导出（失败 Run 可导出不可发布）、`traceability_projection()`、`/api/v1/runs/{id}/evidence`、`/traceability` |
+| `ci/ui_audit.py` / `ci/run_e2e.py` / `web/frontend/e2e/` | 16 条 UI 验收、9 屏+3 抽屉+⌘K、对比度/包体/API P95 审计；Playwright E2E-1~10 规格与如实 unavailable 报告 |
+| `ci/v_checks.py` / `ci/run_m3_evidence.py` | V1~V8 逐项 honest 判定、M3 运行时证据生成（不伪造 IHP/T/LLM/E2E） |
+| `ci/run_noise_calibration.py` / `ci/triple_criterion.py` | 11 个等价 uart_apb 变体（文件顺序/模块与内部信号重命名）真实 LibreLane 运行标定 Sky130A NoiseProfile、R1/R2 三重判据 |
+| `ci/run_ihp_fullchip.py` + `demo/uart_apb/ihp_chip/` | IHP SG13G2 full-chip：83 pad wrapper + SDC + Chip flow 配置；锁定 IHP-Open-PDK `c4b8b4...`（含 pycell4klayout-api/pypreprocessor 子模块） |
+| `ci/traceability_demo.py` | 从 demo spec/RTL/TB + M0 证据派生真实需求追踪边（实现/测试/覆盖边界/审批） |
+| `deploy/docker-compose.yml` / `deploy/Dockerfile` | compose 一键启动（自动 build，无手动构建步骤）；python/node 基础镜像均固定 @sha256 digest；worker 使用锁定 LibreLane digest |
+| `web/frontend/src/{EvidenceView,TraceabilityView,CommandPalette}.tsx` | M3 新增 Evidence/Traceability 屏、⌘K 命令面板、Stage/通知/证据/追踪抽屉 |
 
 ### 4.2 测试文件职责
 
@@ -147,6 +170,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 - `tests/fixtures/`：测试用静态夹具目录（非测试用例）
 - M1：`test_m1_input_mapping.py`、`test_m1_agents.py`、`test_m1_review_agent.py`、`test_m1_e2e.py`：输入映射/S0 双模式、Agent schema/工具边界/上下文预算/审计、Review 与 Agent 投影、端到端证据链
 - M2：`test_m2_core.py`、`test_m2_projections.py`、`test_m2_e2e.py`：噪声纪律/Criterion、受控回边/预算/STALE/ApprovalExpired、诊断引擎/二次确认、Compare 噪声带、Layout `.lyp`/µm DRC/像素拒绝、形式层独立编码、OpenAI-compatible provider、M2 证据与 REST 回放最小 E2E
+- M3：`test_m3_pdk.py`、`test_m3_sbom.py`、`test_m3_evidence.py`、`test_m3_layout_tiles.py`、`test_m3_release.py`：PDKAdapter/双 PDK、SBOM/离线包/compose、Evidence/追踪矩阵、KLayout 瓦片、UI audit/V1~V8/M3 证据生成
 
 ### 4.3 环境与产物边界
 
@@ -180,6 +204,6 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 ## 7. 空态登记
 
-- `—`：代码 tag 已产生 `v0.1.0-m0` / `v0.2.0-m1` / `v0.3.0-m2` · 业务签核覆盖率 · 噪声阈值 T（M2 未获得，转 M3 收口）· 本项目实测数据已回填部分，未测项仍留空 · 后续阶段 `/end` 验收报告（阶段 -1/0/1/2/3 已归档）· 成本账单。
-- 可跑测试包括 M0 契约、状态机、Adapter、沙箱、CLI、UI 投影、证据/许可/M0 流程测试，M1 输入映射、Agent 契约/治理/工具边界、Review/Agent 投影、M1 e2e，以及 M2 核心/投影/最小 E2E 测试（当前 214 passed）；PR CI（`.github/workflows/pr-smoke.yml`）安装锁定依赖后跑全部单测 + 门禁 + 冒烟 + license-check + M1/M2 证据生成（远端运行尚未观测），`.github/workflows/daily-r2.yml` 跑每日 R2/证据（远端定时运行尚未观测）。
+- `—`：代码 tag 已产生 `v0.1.0-m0` / `v0.2.0-m1` / `v0.3.0-m2` · 业务签核覆盖率（line/cond 未采集 L-2；VCD toggle 71.9% 仅作覆盖边边界说明）· 噪声阈值 T（Sky130A×uart_apb 实测 T=[0,0]；IHP×uart_apb 未标定）· 本项目实测数据已回填部分，未测项仍留空 · 后续阶段 `/end` 验收报告（阶段 -1/0/1/2/3 已归档）· 成本账单。
+- 可跑测试包括 M0 契约、状态机、Adapter、沙箱、CLI、UI 投影、证据/许可/M0 流程测试，M1 输入映射、Agent 契约/治理/工具边界、Review/Agent 投影、M1 e2e，以及 M2 核心/投影/最小 E2E 测试（当前 238 passed）；PR CI（`.github/workflows/pr-smoke.yml`）安装锁定依赖后跑全部单测 + 门禁 + 冒烟 + license-check + M1/M2 证据生成（远端运行尚未观测），`.github/workflows/daily-r2.yml` 跑每日 R2/证据（远端定时运行尚未观测）。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。

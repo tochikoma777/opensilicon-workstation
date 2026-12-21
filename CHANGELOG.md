@@ -1,11 +1,19 @@
 # CHANGELOG
 
 > **文件名**：CHANGELOG.md（固定，不带版本号）
-> **当前版本**：v0.4 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
+> **当前版本**：v0.5 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：每个 tag 交付了什么
 > CHANGELOG 只记录 tag 交付；无 tag 的文档刷新不记条目。
+
+## v0.4.0-m3 — 2026-12-22
+
+阶段 4 = M3 硬化与发布代码里程碑（代码/测试提交 `5a3dce1a380329c4db5e904cebbf653dc955405d`）。
+
+- 交付：`pdk_configs/ihp_sg13g2/pdk.yaml` + `adapters/pdk.py`（锁定 IHP-Open-PDK `c4b8b4...`、`signoff_deck_inventory()`、`can_compare()`）；`ci/run_ihp_fullchip.py` + `demo/uart_apb/ihp_chip/`（83 pads + seal ring 的真实 IHP GDS；本轮跳过 filler/density/DRC/LVS 边界已记录）；`ci/dual_pdk_compare.py` 跨 PDK 禁止优劣；`ci/run_noise_calibration.py` 真实 11 等价变体 Sky130A 标定 T=[0,0] 与 `ci/triple_criterion.py`；`ci/sbom.py` SBOM/合规矩阵；`deploy/docker-compose.yml` + `Dockerfile`（固定基础镜像 digest、compose up 实测 `/health` 200）与 `ci/compose_smoke.py`；`ci/offline_bundle.py` 离线包校验；Evidence/Traceability 屏与 `/evidence` `/traceability` API、离线导出（失败 Run 可导出不可发布、`actor=ci-bot` 可见）；KLayout 服务端真实瓦片（锁定容器、几何 µm、缓存 key=`geometry_digest`、不落像素）；⌘K 命令面板、9 屏 + 抽屉与 Playwright E2E-1~10（10/10、16/16 UI 验收）；`ci/v_checks.py` V1~V8 逐项 honest 判定与 `ci/run_m3_evidence.py` 证据。
+- 已知问题 / 边界：V1~V8 当前 5/8（V2/V3/V4/V5/V6 pass）；V1 缺 KLayout LVS 双跑与业务 line/cond 覆盖率（L-2）；V7 缺 IHP SG13G2 NoiseProfile 标定（IHP full-chip GDS/双 PDK 可比性已有真实证据）；V8 受本机 8GB 显存硬件阻塞且无可用端点（B-2 保持未获得 + 原因）；IHP full-chip 运行按运行时预算跳过 filler/density/DRC/LVS；远端 CI 无 git remote 未观测（L-1）。
+- 运行证据：`evidence/m3/`（run_id=`m3-evidence-002`，generated_at=`2026-12-21T16:12:06Z`，68 事件；含 SBOM/离线/compose/E2E/Traceability/IHP full-chip/B-1/V checks 等非空文件）；详见 `docs/记录/验收报告/阶段4-v0.4.0-m3-2026-12-22.md`。
 
 ## v0.3.0-m2 — 2026-12-21
 

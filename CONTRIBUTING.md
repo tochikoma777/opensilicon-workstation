@@ -1,7 +1,7 @@
 # 贡献指南
 
 > **文件名**：CONTRIBUTING.md（固定，不带版本号）
-> **当前版本**：v0.7 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-21
+> **当前版本**：v0.8 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么参与、提交规范是什么
@@ -38,9 +38,13 @@ python -m ci.evaluate_local_llm --provider ollama --output evidence/m1/local-llm
 python -m ci.evaluate_formal --output evidence/m1/kepler-formal-eval.json
 python -m ci.run_m2_evidence                                              # M2 真实运行证据（fixture 噪声阈值，非真实 T）
 python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:8000/v1 --output evidence/m2/local-llm-eval-openai-compatible.json
+python -m ci.run_m3_evidence                                              # M3 证据（SBOM/离线包/Evidence/UI audit/V1~V8）
+python -m ci.sbom                                                        # SBOM 与合规矩阵
+python -m ci.run_e2e                                                     # Playwright E2E-1~10
+python -m ci.run_noise_calibration --workers 2 --threads 2               # B-1 11 变体真实标定
 ```
 
-真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`；阶段 2 M1 已完成（tag `v0.2.0-m1`），证据见 `evidence/m1/` 与 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`；阶段 3 M2 已完成（tag `v0.3.0-m2`，待负责人验收），证据见 `evidence/m2/` 与 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`。
+真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`；阶段 2 M1 已完成（tag `v0.2.0-m1`），证据见 `evidence/m1/` 与 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`；阶段 3 M2 已完成（tag `v0.3.0-m2`），证据见 `evidence/m2/` 与 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`；阶段 4 M3 已完成（tag `v0.4.0-m3`，待负责人验收；V1~V8 5/8），证据见 `evidence/m3/` 与 `docs/记录/验收报告/阶段4-v0.4.0-m3-2026-12-22.md`。
 
 ## 门禁
 

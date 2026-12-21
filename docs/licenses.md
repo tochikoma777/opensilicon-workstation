@@ -1,7 +1,7 @@
 # 许可证与版本锁台账
 
 > **文件名**：licenses.md（固定，不带版本号）
-> **当前版本**：v0.1 · **对应 tag**：`v0.3.0-m2` · **生成日期**：2026-12-20
+> **当前版本**：v0.3 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` §8 · `原始需求-版本2.md` §5
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：本项目实际启用/锁定/测试的依赖用了什么版本、什么许可证、证据在哪
@@ -93,3 +93,9 @@
 - `—`：IHP SG13G2、GF180MCU（M3/候选）；LLM 运行时依赖（M1 评测后定）；SBOM 发布文件（release 阶段生成）。
 - 未获得 + 原因：镜像内每个系统包/子组件的逐文件 LICENSE 拷贝未逐项归档（原因：M0 以固定镜像 digest + `tool_versions.txt` + `deploy/copyleft_sources.yaml` 上游源码索引为准；发布前与 release SBOM 一并逐项核对）。
 - 未获得 + 原因：第三方工具源代码的完整本地副本未入库（原因：GPL/LGPL 源码获取方式与固定版本已列入 `deploy/copyleft_sources.yaml`，避免将大体积源码重复纳入仓库）。
+
+## 6. M3 SBOM 与合规矩阵（2026-12-21）
+
+- `python -m ci.sbom` 生成 `evidence/m3/sbom.json`（osw-sbom 1.0；120 个组件，许可检查 `pass`）与 `evidence/m3/compliance-matrix.json`：四个 copyleft 承重件（OpenSTA/KLayout/iverilog/Verilator）的固定版本、上游源码地址与补丁说明齐备；E3 级许可断言明确排除出 SBOM 确定字段；四种「免费」分别声明（工具链/PDK/LLM 零费用零外联，流片通道明确不是免费）。
+- IHP SG13G2：`pdk_configs/ihp_sg13g2/pdk.yaml` 已实测锁定 commit/volare digest `c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c`（与 LibreLane 3.0.17 `pdk_hashes.yaml` 对齐；来源 `https://github.com/IHP-GmbH/IHP-Open-PDK`，tar.gz 346 MB，解压 ihp-sg13g2 约 322 MB 本地 `pdk/` 不入库；LICENSE Apache-2.0；子模块 pycell4klayout-api `4c463c43...`、pypreprocessor `cf1ff9ba...` 补全以支持 KLayout PCell/sealring）。`signoff_deck_inventory()` 本地实测 drc/lvs/lyp/lef/io_ring/seal_ring 齐备。
+- M3 离线证据包：`ci/offline_bundle.py` 对真实 M0 证据包打包并断网校验 SHA-256 与自包含 HTML（`evidence/m3/offline-verification.json` status=pass）；OSW 应用镜像基础镜像 digest 仍 `未获得 + 原因：未发布镜像/未探测`。
