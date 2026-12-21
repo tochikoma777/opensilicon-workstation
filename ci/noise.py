@@ -86,3 +86,70 @@ def calibrate_noise(
         "profiles": profiles,
     }
     return result
+
+
+def calibrate_noise_profile(
+    runs: Sequence[Mapping[str, Any]],
+    *,
+    design_id: str,
+    pdk_id: str,
+    seed_set_ref: str = "paired-reference",
+) -> dict[str, Any]:
+    """Build a NoiseProfile from >=11 paired runs (D4 method, no fixed tolerance).
+
+    Thresholds are measured deltas relative to the first (baseline) run as an
+    interval [T_low, T_high]. Fewer than 11 runs return an uncalibrated profile.
+    """
+    count = len(runs)
+    if count < REQUIRED_PAIRED_RUNS:
+        return {
+            "design_id": design_id,
+            "pdk_id": pdk_id,
+            "method": f"paired>={REQUIRED_PAIRED_RUNS}",
+            "n_runs": count,
+            "calibrated": False,
+            "profiles": [],
+            "reason": (
+                f"{count} paired runs < {REQUIRED_PAIRED_RUNS}; "
+                "T remains uncalibrated and V3 is not passed"
+            ),
+        }
+    profiles: list[dict[str, Any]] = []
+    for metric in CALIBRATION_METRICS:
+        values = [
+            value
+            for run in runs
+            if (value := _metric_value(_metrics_mapping(run), metric)) is not None
+        ]
+        if len(values) != count:
+            continue
+        baseline = values[0]
+        deltas = [value - baseline for value in values]
+        profiles.append(
+            {
+                "metric": metric,
+                "T_low": min(deltas),
+                "T_high": max(deltas),
+                "n_runs": count,
+                "seed_set_ref": seed_set_ref,
+                "status": "calibrated",
+            }
+        )
+    if not profiles:
+        return {
+            "design_id": design_id,
+            "pdk_id": pdk_id,
+            "method": f"paired>={REQUIRED_PAIRED_RUNS}",
+            "n_runs": count,
+            "calibrated": False,
+            "profiles": [],
+            "reason": "no complete calibration metric across all paired runs",
+        }
+    return {
+        "design_id": design_id,
+        "pdk_id": pdk_id,
+        "method": f"paired>={REQUIRED_PAIRED_RUNS}",
+        "n_runs": count,
+        "calibrated": True,
+        "profiles": profiles,
+    }

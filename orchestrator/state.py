@@ -38,6 +38,16 @@ class RunState:
         self.manifest_digest: str | None = None
         self.binding: dict[str, str] = {}
         self.input_mapping: dict[str, Any] | None = None
+        self.fix_loop_policy: dict[str, int] = {
+            "auto_rounds": 1,
+            "manual_rounds": 2,
+        }
+        self.noise_profiles: list[dict[str, Any]] = []
+        self.criteria: list[dict[str, Any]] = []
+        self.fix_loop_iterations: list[dict[str, Any]] = []
+        self.back_edges: list[dict[str, Any]] = []
+        self.noise_suppressed: list[dict[str, Any]] = []
+        self.diagnoses: list[dict[str, Any]] = []
         self.last_seq = 0
         self.nodes: dict[str, NodeState] = {
             node_id: NodeState(node_id=node_id) for node_id in dag.nodes
@@ -83,6 +93,31 @@ class RunState:
             for node in self.nodes.values()
             if node.status == StageStatus.RUNNING and node.intent_event_id is not None
         ]
+
+    def latest_noise_profile(
+        self, design_id: str | None = None, pdk_id: str | None = None
+    ) -> dict[str, Any] | None:
+        for profile in reversed(self.noise_profiles):
+            if design_id is not None and profile.get("design_id") != design_id:
+                continue
+            if pdk_id is not None and profile.get("pdk_id") != pdk_id:
+                continue
+            return profile
+        return None
+
+    def fix_loop_budget_used(self) -> dict[str, int]:
+        return {
+            "auto": sum(
+                1
+                for item in self.fix_loop_iterations
+                if item.get("mode") == "auto"
+            ),
+            "manual": sum(
+                1
+                for item in self.fix_loop_iterations
+                if item.get("mode") == "manual"
+            ),
+        }
 
     def apply(self, event: Mapping[str, Any]) -> None:
         if event["run_id"] != self.run_id:
@@ -131,6 +166,12 @@ class RunState:
         self.binding = dict(payload["binding"])
         mapping = payload.get("input_mapping")
         self.input_mapping = dict(mapping) if isinstance(mapping, Mapping) else None
+        policy = payload.get("fix_loop_policy")
+        if isinstance(policy, Mapping):
+            self.fix_loop_policy = {
+                "auto_rounds": int(policy.get("auto_rounds", 1)),
+                "manual_rounds": int(policy.get("manual_rounds", 2)),
+            }
         self.nodes = {
             node_id: NodeState(node_id=node_id) for node_id in self.dag.nodes
         }
@@ -253,7 +294,12 @@ class RunState:
 
     def _apply_NodeFailed(self, event: Mapping[str, Any]) -> None:
         node = self.node_state(event["node_id"])
-        self._transition(node, StageStatus.FAILED)
+        target = (
+            StageStatus.BLOCKED
+            if event["payload"].get("status") == "BLOCKED"
+            else StageStatus.FAILED
+        )
+        self._transition(node, target)
         node.last_error = event["payload"].get("error")
         node.intent_event_id = None
         node.intent_attempt = None
@@ -271,6 +317,58 @@ class RunState:
         gate.approval = None
         gate.approval_expired = True
         self._mark_stale_from(gate.node_id, event["payload"].get("reason", "approval expired"))
+
+    def _apply_CriterionEvaluated(self, event: Mapping[str, Any]) -> None:
+        self.criteria.append(
+            {
+                **dict(event["payload"]),
+                "event_id": event["event_id"],
+                "run_seq": event["run_seq"],
+                "node_id": event["node_id"],
+            }
+        )
+
+    def _apply_NoiseProfileUpdated(self, event: Mapping[str, Any]) -> None:
+        payload = event["payload"]
+        profile = payload.get("noise_profile", payload)
+        if isinstance(profile, Mapping):
+            self.noise_profiles.append(dict(profile))
+
+    def _apply_FixLoopIterationStarted(self, event: Mapping[str, Any]) -> None:
+        self.fix_loop_iterations.append(
+            {
+                **dict(event["payload"]),
+                "event_id": event["event_id"],
+                "run_seq": event["run_seq"],
+            }
+        )
+
+    def _apply_BackEdgeTriggered(self, event: Mapping[str, Any]) -> None:
+        self.back_edges.append(
+            {
+                **dict(event["payload"]),
+                "event_id": event["event_id"],
+                "run_seq": event["run_seq"],
+            }
+        )
+
+    def _apply_DiagnosisCompleted(self, event: Mapping[str, Any]) -> None:
+        self.diagnoses.append(
+            {
+                **dict(event["payload"]),
+                "event_id": event["event_id"],
+                "run_seq": event["run_seq"],
+            }
+        )
+
+    def _apply_NoiseSuppressed(self, event: Mapping[str, Any]) -> None:
+        self.noise_suppressed.append(
+            {
+                **dict(event["payload"]),
+                "event_id": event["event_id"],
+                "run_seq": event["run_seq"],
+            }
+        )
 
     def _apply_GateOpened(self, event: Mapping[str, Any]) -> None:
         gate = self.node_state(event["node_id"])

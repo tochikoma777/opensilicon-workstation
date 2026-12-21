@@ -27,6 +27,7 @@ from agents.providers import (
     LLMRequest,
     LLMResponse,
     OllamaProvider,
+    OpenAICompatibleProvider,
     ProviderUnavailable,
     get_provider,
 )
@@ -43,6 +44,7 @@ __all__ = [
     "LLMRequest",
     "LLMResponse",
     "OllamaProvider",
+    "OpenAICompatibleProvider",
     "PromptTemplate",
     "ProviderUnavailable",
     "TOOL_SCHEMA_VERSION",

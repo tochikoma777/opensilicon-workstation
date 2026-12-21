@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import os
 import re
 import time
 from typing import Any, Mapping, Protocol
@@ -167,6 +168,130 @@ class OllamaProvider:
         )
 
 
+class OpenAICompatibleProvider:
+    """OpenAI-compatible chat completions endpoint (D18 provider abstraction).
+
+    Supports local vLLM / Ollama / LM Studio and a user-supplied API endpoint.
+    The API key is read only from an environment variable and is never stored,
+    logged, or embedded in reports.
+    """
+
+    provider_name = "openai_compatible"
+
+    def __init__(
+        self,
+        model: str = "local-model",
+        *,
+        base_url: str = "http://127.0.0.1:8000/v1",
+        api_key_env: str = "OSW_OPENAI_API_KEY",
+        timeout_seconds: float = 30.0,
+    ):
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+        self.api_key_env = api_key_env
+        self.timeout_seconds = timeout_seconds
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        api_key = os.environ.get(self.api_key_env)
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        return headers
+
+    def probe(self) -> dict[str, Any]:
+        url = f"{self.base_url}/models"
+        api_key_present = bool(os.environ.get(self.api_key_env))
+        http_request = url_request.Request(url, headers=self._headers(), method="GET")
+        try:
+            with url_request.urlopen(
+                http_request, timeout=min(2.0, self.timeout_seconds)
+            ) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (url_error.URLError, url_error.HTTPError, OSError, json.JSONDecodeError) as exc:
+            return {
+                "available": False,
+                "provider": self.provider_name,
+                "endpoint": self.base_url,
+                "api_key_env": self.api_key_env,
+                "api_key_present": api_key_present,
+                "reason": f"openai-compatible endpoint unreachable: {exc}",
+            }
+        models = []
+        data = payload.get("data", []) if isinstance(payload, Mapping) else []
+        for item in data:
+            name = item.get("id") if isinstance(item, Mapping) else None
+            if isinstance(name, str) and name:
+                models.append(name)
+        return {
+            "available": True,
+            "provider": self.provider_name,
+            "endpoint": self.base_url,
+            "api_key_env": self.api_key_env,
+            "api_key_present": api_key_present,
+            "models": models,
+            "requested_model": self.model,
+            "model_present": self.model in models or not models,
+            "is_llm": True,
+            "boundary": (
+                "OpenAI-compatible 端点需由负责人配置；密钥仅经环境变量读取、不入库、不写入报告；"
+                "自备远端 API 时数据会发往该端点"
+            ),
+        }
+
+    def generate(self, request: LLMRequest) -> LLMResponse:
+        url = f"{self.base_url}/chat/completions"
+        body = {
+            "model": request.model,
+            "messages": [
+                {"role": "system", "content": request.system_prompt},
+                {"role": "user", "content": request.user_prompt},
+            ],
+            "temperature": request.temperature,
+            "seed": request.seed,
+            "stream": False,
+        }
+        http_request = url_request.Request(
+            url,
+            data=json.dumps(body).encode("utf-8"),
+            headers=self._headers(),
+            method="POST",
+        )
+        started = time.monotonic()
+        try:
+            with url_request.urlopen(
+                http_request, timeout=request.timeout_seconds
+            ) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (url_error.URLError, url_error.HTTPError, OSError, json.JSONDecodeError) as exc:
+            raise ProviderUnavailable(f"openai-compatible generate failed: {exc}") from exc
+        latency_ms = int((time.monotonic() - started) * 1000)
+        if not isinstance(payload, Mapping):
+            raise ProviderUnavailable("openai-compatible returned a non-object response")
+        choices = payload.get("choices")
+        text = ""
+        if isinstance(choices, list) and choices and isinstance(choices[0], Mapping):
+            message = choices[0].get("message")
+            if isinstance(message, Mapping) and isinstance(message.get("content"), str):
+                text = message["content"]
+        usage = payload.get("usage")
+        prompt_tokens = usage.get("prompt_tokens") if isinstance(usage, Mapping) else None
+        completion_tokens = (
+            usage.get("completion_tokens") if isinstance(usage, Mapping) else None
+        )
+        return LLMResponse(
+            provider=self.provider_name,
+            model=request.model,
+            text=text,
+            parsed=extract_json_object(text),
+            prompt_tokens=prompt_tokens if isinstance(prompt_tokens, int) else None,
+            completion_tokens=(
+                completion_tokens if isinstance(completion_tokens, int) else None
+            ),
+            cost_est=None,
+            latency_ms=latency_ms,
+        )
+
+
 class FixtureProvider:
     """Deterministic offline provider for CI/interface tests.
 
@@ -284,8 +409,11 @@ class FixtureProvider:
 def get_provider(name: str, **kwargs: Any) -> LLMProvider:
     if name == "ollama":
         return OllamaProvider(**kwargs)
+    if name == "openai_compatible":
+        return OpenAICompatibleProvider(**kwargs)
     if name == "fixture":
         return FixtureProvider(**kwargs)
     raise ProviderUnavailable(
-        f"Unknown provider {name!r}; supported providers are 'ollama' and 'fixture'"
+        f"Unknown provider {name!r}; supported providers are 'ollama', "
+        "'openai_compatible' and 'fixture'"
     )

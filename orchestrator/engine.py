@@ -11,8 +11,14 @@ from orchestrator.contracts.common import ContractError, sha256_json
 from orchestrator.contracts.event import create_event
 from orchestrator.contracts.manifest import validate_manifest
 from orchestrator.dag import Dag, default_dag
+from orchestrator.diagnostics import diagnose_failure
 from orchestrator.event_store import EventStore
 from orchestrator.input_mapping import validate_input_mapping_record
+from orchestrator.noise import (
+    evaluate_criterion,
+    noise_suppression_required,
+    validate_noise_profile,
+)
 from orchestrator.reviews import normalize_annotations, normalize_agent_responses
 from orchestrator.state import RunState
 from orchestrator.states import StageStatus
@@ -30,7 +36,20 @@ COMMANDS = (
     "cancel_run",
     "invalidate_node",
     "change_revision",
+    "record_noise_profile",
+    "evaluate_criterion",
+    "request_back_edge",
+    "record_diagnosis",
 )
+
+BACK_EDGE_TARGETS = {
+    "S9": "S5",
+    "S10": "S6",
+    "S11": "S6",
+    "S2": "S1",
+    "S3": "S1",
+}
+RTL_BACK_EDGE_TARGETS = frozenset({"S1"})
 
 
 class Orchestrator:
@@ -275,6 +294,25 @@ class Orchestrator:
             "dag_revision": snapshot["dag_revision"],
             "policy_revision": snapshot["policy_revision"],
         }
+        fix_loop_policy = payload.get("fix_loop_policy")
+        if fix_loop_policy is None:
+            fix_loop_policy = {"auto_rounds": 1, "manual_rounds": 2}
+        if not isinstance(fix_loop_policy, Mapping):
+            raise ContractError(
+                "INVALID_FIX_LOOP_POLICY",
+                "fix_loop_policy must be an object",
+                {"field": "fix_loop_policy", "fix": "Provide auto_rounds and manual_rounds"},
+            )
+        normalized_policy: dict[str, int] = {}
+        for key, default in (("auto_rounds", 1), ("manual_rounds", 2)):
+            value = fix_loop_policy.get(key, default)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ContractError(
+                    "INVALID_FIX_LOOP_POLICY",
+                    f"fix_loop_policy.{key} must be a non-negative integer",
+                    {"field": f"fix_loop_policy.{key}", "fix": "Use an integer >= 0"},
+                )
+            normalized_policy[key] = value
         request_payload: dict[str, Any] = {
             "manifest_digest": manifest["manifest_digest"],
             "manifest": manifest,
@@ -282,6 +320,7 @@ class Orchestrator:
             "retry_of": manifest["retry_of"],
             "binding": binding,
             "skipped_nodes": skipped_nodes,
+            "fix_loop_policy": normalized_policy,
         }
         if input_mapping is not None:
             request_payload["input_mapping"] = input_mapping
@@ -741,4 +780,438 @@ class Orchestrator:
                 )
         return self._events(
             start_seq, run_id, node_id, items, actor=actor, ts=ts
+        )
+
+    def _optional_number(self, value: Any, field: str) -> float | None:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ContractError(
+                "INVALID_NUMBER",
+                f"{field} must be a number",
+                {"field": field, "fix": "Provide a numeric value"},
+            )
+        return float(value)
+
+    def _criterion(
+        self,
+        state: RunState,
+        payload: Mapping[str, Any],
+        *,
+        purpose: str,
+    ) -> dict[str, Any]:
+        metric = payload.get("metric")
+        if not isinstance(metric, str) or not metric.strip():
+            raise ContractError(
+                "INVALID_CRITERION",
+                "Criterion requires a metric name",
+                {"field": "metric", "fix": "Name the metric"},
+            )
+        baseline = self._optional_number(payload.get("baseline"), "baseline")
+        current = self._optional_number(payload.get("current"), "current")
+        threshold = self._optional_number(payload.get("threshold"), "threshold")
+        direction = payload.get("direction", "higher_is_better")
+        if direction not in ("higher_is_better", "lower_is_better"):
+            raise ContractError(
+                "INVALID_DIRECTION",
+                f"Unknown metric direction: {direction}",
+                {"field": "direction", "fix": "Use higher_is_better or lower_is_better"},
+            )
+        waived = payload.get("waived", False)
+        if not isinstance(waived, bool):
+            raise ContractError(
+                "INVALID_CRITERION",
+                "waived must be a boolean",
+                {"field": "waived", "fix": "Use true/false"},
+            )
+        error = payload.get("error")
+        if error is not None and not isinstance(error, str):
+            raise ContractError(
+                "INVALID_CRITERION",
+                "error must be a string",
+                {"field": "error", "fix": "Describe the evaluation error"},
+            )
+        profile = state.latest_noise_profile(
+            payload.get("design_id"), payload.get("pdk_id")
+        )
+        result = evaluate_criterion(
+            metric=metric,
+            baseline=baseline,
+            current=current,
+            threshold=threshold,
+            direction=direction,
+            profile=profile,
+            waived=waived,
+            error=error,
+        )
+        criterion_id = payload.get("criterion_id")
+        if not isinstance(criterion_id, str) or not criterion_id:
+            criterion_id = f"crit-{uuid4().hex[:12]}"
+        result["criterion_id"] = criterion_id
+        result["purpose"] = purpose
+        result["profile_ref"] = (
+            {
+                "design_id": profile.get("design_id"),
+                "pdk_id": profile.get("pdk_id"),
+                "method": profile.get("method"),
+                "n_runs": profile.get("n_runs"),
+                "calibrated": profile.get("calibrated"),
+            }
+            if isinstance(profile, Mapping)
+            else None
+        )
+        return result
+
+    def _build_record_noise_profile(
+        self, state, run_id, payload, actor, ts, start_seq
+    ) -> list[dict[str, Any]]:
+        self._require_created(state)
+        profile = payload.get("noise_profile", payload)
+        normalized = validate_noise_profile(profile)
+        return self._events(
+            start_seq,
+            run_id,
+            None,
+            [
+                (
+                    "NoiseProfileUpdated",
+                    {
+                        "noise_profile": normalized,
+                        "recorded_by": actor,
+                    },
+                )
+            ],
+            actor=actor,
+            ts=ts,
+        )
+
+    def _build_evaluate_criterion(
+        self, state, run_id, payload, actor, ts, start_seq
+    ) -> list[dict[str, Any]]:
+        self._require_created(state)
+        node_id = payload.get("node_id")
+        if node_id is not None:
+            node_id = self._node_id(payload)
+        criterion = self._criterion(state, payload, purpose="manual")
+        return self._events(
+            start_seq,
+            run_id,
+            node_id,
+            [("CriterionEvaluated", criterion)],
+            actor=actor,
+            ts=ts,
+        )
+
+    def _build_request_back_edge(
+        self, state, run_id, payload, actor, ts, start_seq
+    ) -> list[dict[str, Any]]:
+        self._require_active(state)
+        from_node = payload.get("from_node", payload.get("node_id"))
+        to_node = payload.get("to_node")
+        if not isinstance(from_node, str) or not from_node:
+            raise ContractError(
+                "INVALID_BACK_EDGE",
+                "request_back_edge requires from_node",
+                {"field": "from_node", "fix": "Use an allowed source stage"},
+            )
+        self.dag.node(from_node)
+        if not isinstance(to_node, str) or not to_node:
+            raise ContractError(
+                "INVALID_BACK_EDGE",
+                "request_back_edge requires to_node",
+                {"field": "to_node", "fix": "Use the allowed target stage"},
+            )
+        self.dag.node(to_node)
+        expected_target = BACK_EDGE_TARGETS.get(from_node)
+        if expected_target is None or expected_target != to_node:
+            raise ContractError(
+                "BACK_EDGE_NOT_ALLOWED",
+                f"Back edge {from_node} -> {to_node} is not one of the three allowed classes",
+                {
+                    "from_node": from_node,
+                    "to_node": to_node,
+                    "allowed": BACK_EDGE_TARGETS,
+                    "fix": "Use S9->S5, S10/S11->S6, or S2/S3->S1",
+                },
+            )
+        source = state.node_state(from_node)
+        if source.status not in (
+            StageStatus.FAILED,
+            StageStatus.INCONCLUSIVE,
+        ):
+            raise ContractError(
+                "INVALID_NODE_STATE",
+                f"Back edge source {from_node} cannot trigger from {source.status.value}",
+                {
+                    "field": "from_node",
+                    "fix": "Evaluate a FAILED/INCONCLUSIVE stage before requesting a back edge",
+                },
+            )
+        target = state.node_state(to_node)
+        if target.status == StageStatus.SKIPPED:
+            raise ContractError(
+                "TARGET_SKIPPED",
+                f"Back edge target {to_node} is SKIPPED",
+                {"field": "to_node", "fix": "Back edges cannot revive a skipped node"},
+            )
+        affected = self._affected_nodes(to_node)
+        self._reject_active(state, affected)
+        reason = payload.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ContractError(
+                "MISSING_BACK_EDGE_REASON",
+                "request_back_edge requires a reason",
+                {"field": "reason", "fix": "Explain the violation driving the back edge"},
+            )
+        raw_metrics = payload.get("metrics")
+        if raw_metrics is None and payload.get("metric") is not None:
+            raw_metrics = [payload]
+        if not isinstance(raw_metrics, list) or not raw_metrics:
+            raise ContractError(
+                "MISSING_BACK_EDGE_EVIDENCE",
+                "request_back_edge requires at least one metric comparison",
+                {
+                    "field": "metrics",
+                    "fix": "Provide [{metric, baseline, current, threshold, direction}]",
+                },
+            )
+        criteria: list[dict[str, Any]] = []
+        for item in raw_metrics:
+            if not isinstance(item, Mapping):
+                raise ContractError(
+                    "INVALID_BACK_EDGE_EVIDENCE",
+                    "Each metric comparison must be an object",
+                    {"field": "metrics", "fix": "Provide metric comparison objects"},
+                )
+            criteria.append(
+                {
+                    **self._criterion(state, item, purpose="back_edge"),
+                    "design_id": item.get("design_id"),
+                    "pdk_id": item.get("pdk_id"),
+                }
+            )
+        criterion_events = [
+            ("CriterionEvaluated", criterion) for criterion in criteria
+        ]
+        suppressed = [
+            criterion
+            for criterion in criteria
+            if noise_suppression_required(criterion)
+        ]
+        if suppressed:
+            if any(item["result"] == "within_noise" for item in suppressed):
+                suppression_reason = "within_noise"
+            elif any(item["result"] == "unevaluated" for item in suppressed):
+                suppression_reason = "noise_unevaluated"
+            else:
+                suppression_reason = "criterion_not_satisfied"
+            return self._events(
+                start_seq,
+                run_id,
+                from_node,
+                [
+                    *criterion_events,
+                    (
+                        "NoiseSuppressed",
+                        {
+                            "from_node": from_node,
+                            "to_node": to_node,
+                            "reason": suppression_reason,
+                            "requested_reason": reason,
+                            "criteria": criteria,
+                            "fix_loop_triggered": False,
+                            "message": (
+                                "差异在噪声阈值内，FixLoop 不自动触发"
+                                if suppression_reason == "within_noise"
+                                else "NoiseProfile 未标定或不可判定，FixLoop 不自动触发"
+                            ),
+                        },
+                    ),
+                ],
+                actor=actor,
+                ts=ts,
+            )
+        if not any(item["result"] == "fail" for item in criteria):
+            raise ContractError(
+                "NO_VIOLATION_OUTSIDE_NOISE",
+                "All compared metrics are outside noise but none is a violation",
+                {
+                    "criteria": criteria,
+                    "fix": "Request a back edge only for a failing criterion outside T",
+                },
+            )
+        policy = state.fix_loop_policy
+        used = state.fix_loop_budget_used()
+        requires_rtl_confirmation = to_node in RTL_BACK_EDGE_TARGETS
+        mode = "auto"
+        if (
+            used["auto"] >= policy["auto_rounds"]
+            or requires_rtl_confirmation
+        ):
+            mode = "manual"
+        human_confirmed = payload.get("human_confirmed", False) is True
+        if mode == "manual":
+            if used["manual"] >= policy["manual_rounds"]:
+                return self._events(
+                    start_seq,
+                    run_id,
+                    from_node,
+                    [
+                        *criterion_events,
+                        (
+                            "NodeFailed",
+                            {
+                                "status": "BLOCKED",
+                                "error": "fix loop budget exhausted; manual takeover required",
+                                "reason": reason,
+                                "budget": {
+                                    "auto_rounds": policy["auto_rounds"],
+                                    "manual_rounds": policy["manual_rounds"],
+                                    "auto_used": used["auto"],
+                                    "manual_used": used["manual"],
+                                },
+                            },
+                        ),
+                    ],
+                    actor=actor,
+                    ts=ts,
+                )
+            if not human_confirmed or actor in ("system", "ci-bot", ""):
+                raise ContractError(
+                    "HUMAN_CONFIRMATION_REQUIRED",
+                    "Manual fix-loop round requires explicit human confirmation",
+                    {
+                        "field": "human_confirmed",
+                        "fix": "Set human_confirmed=true and use a human actor",
+                    },
+                )
+        iteration = len(state.fix_loop_iterations) + 1
+        budget_after = {
+            "auto_rounds": policy["auto_rounds"],
+            "manual_rounds": policy["manual_rounds"],
+            "auto_used": used["auto"] + (1 if mode == "auto" else 0),
+            "manual_used": used["manual"] + (1 if mode == "manual" else 0),
+        }
+        stale_nodes = sorted(affected)
+        items: list[tuple[str, Mapping[str, Any]]] = [
+            *criterion_events,
+            (
+                "FixLoopIterationStarted",
+                {
+                    "iteration": iteration,
+                    "mode": mode,
+                    "from_node": from_node,
+                    "to_node": to_node,
+                    "reason": reason,
+                    "human_confirmed": human_confirmed,
+                    "budget": budget_after,
+                    "attempt_before": target.attempt,
+                },
+            ),
+            (
+                "BackEdgeTriggered",
+                {
+                    "iteration": iteration,
+                    "from_node": from_node,
+                    "to_node": to_node,
+                    "reason": reason,
+                    "mode": mode,
+                    "human_confirmed": human_confirmed,
+                    "stale_nodes": stale_nodes,
+                },
+            ),
+            (
+                "NodeStaled",
+                {
+                    "reason": reason,
+                    "trigger": "back_edge",
+                    "back_edge": {
+                        "from_node": from_node,
+                        "to_node": to_node,
+                        "iteration": iteration,
+                    },
+                },
+            ),
+        ]
+        for gate_id in self.dag.topological_order:
+            if gate_id not in affected:
+                continue
+            approval = state.nodes[gate_id].approval
+            if approval is not None:
+                old_binding = {key: approval[key] for key in APPROVAL_BINDING_FIELDS}
+                items.append(
+                    (
+                        "ApprovalExpired",
+                        {
+                            "gate": gate_id,
+                            "old_binding": old_binding,
+                            "reason": reason,
+                        },
+                    )
+                )
+        return self._events(
+            start_seq, run_id, to_node, items, actor=actor, ts=ts
+        )
+
+    def _build_record_diagnosis(
+        self, state, run_id, payload, actor, ts, start_seq
+    ) -> list[dict[str, Any]]:
+        self._require_created(state)
+        node_id = self._node_id(payload)
+        node = state.node_state(node_id)
+        error = payload.get("error", node.last_error or "")
+        if not isinstance(error, str):
+            raise ContractError(
+                "INVALID_DIAGNOSIS",
+                "Diagnosis error must be a string",
+                {"field": "error", "fix": "Provide the failure message"},
+            )
+        logs = payload.get("logs")
+        if logs is None:
+            derived_logs = []
+            for event in self.store.list_events(run_id):
+                if event["node_id"] == node_id or event["type"] in (
+                    "NodeFailed",
+                    "ApprovalExpired",
+                    "NodeStaled",
+                ):
+                    payload_value = event["payload"]
+                    derived_logs.append(
+                        {
+                            "message": payload_value.get("message") or event["type"],
+                            "level": "error"
+                            if event["type"]
+                            in ("NodeFailed", "ApprovalExpired", "ChangesRequested")
+                            else "info",
+                            "node_id": event["node_id"],
+                            "run_seq": event["run_seq"],
+                        }
+                    )
+            logs = derived_logs
+        profile = state.latest_noise_profile(
+            payload.get("design_id"), payload.get("pdk_id")
+        )
+        diagnosis = diagnose_failure(
+            stage=node_id,
+            error=error,
+            logs=logs,
+            metrics=payload.get("metrics"),
+            noise_profile=profile,
+        )
+        return self._events(
+            start_seq,
+            run_id,
+            node_id,
+            [
+                (
+                    "DiagnosisCompleted",
+                    {
+                        "stage": node_id,
+                        "diagnosis": diagnosis,
+                        "hard_acceptance": False,
+                    },
+                )
+            ],
+            actor=actor,
+            ts=ts,
         )

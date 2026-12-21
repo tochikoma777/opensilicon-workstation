@@ -2,6 +2,8 @@
 
 Supported providers:
 - ollama: real local Ollama endpoint (100% local, zero paid API)
+- openai_compatible: OpenAI-compatible endpoint (vLLM/Ollama/LM Studio/self-hosted API;
+  API key only from environment variable, never stored or reported)
 - fixture: deterministic offline interface-test provider (NOT an LLM)
 
 Never fabricates model outputs or token numbers. When Ollama is unreachable or
@@ -21,7 +23,7 @@ import tempfile
 from typing import Any, Sequence
 
 from agents import FixtureProvider, run_agent
-from agents.providers import OllamaProvider
+from agents.providers import OllamaProvider, OpenAICompatibleProvider
 from orchestrator.event_store import EventStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -82,10 +84,18 @@ def run_evaluation(
     temperature: float,
     seed: int,
     output: Path,
+    base_url: str | None = None,
+    api_key_env: str = "OSW_OPENAI_API_KEY",
 ) -> dict[str, Any]:
     if provider_name == "ollama":
         provider: Any = OllamaProvider(
             model=model or "qwen2.5:0.5b-instruct", host=host
+        )
+    elif provider_name == "openai_compatible":
+        provider = OpenAICompatibleProvider(
+            model=model or "local-model",
+            base_url=base_url or host,
+            api_key_env=api_key_env,
         )
     elif provider_name == "fixture":
         provider = FixtureProvider(model=model or "fixture-v1")
@@ -94,16 +104,35 @@ def run_evaluation(
 
     probe = provider.probe()
     available = bool(probe.get("available"))
-    if provider_name == "ollama" and available and probe.get("model_present") is False:
+    if (
+        provider_name in ("ollama", "openai_compatible")
+        and available
+        and probe.get("model_present") is False
+    ):
         available = False
         probe = {
             **probe,
             "reason": (
-                f"requested model {provider.model!r} not present in local Ollama; "
+                f"requested model {provider.model!r} not present at endpoint; "
                 f"available models={probe.get('models', [])}"
             ),
         }
     command = _command_line()
+    if provider_name == "ollama":
+        provider_kind = "local_llm"
+        boundary = "本地开源 LLM 路径：Ollama 端点与本地模型；零付费、零云外联。"
+    elif provider_name == "openai_compatible":
+        provider_kind = "openai_compatible_endpoint"
+        boundary = (
+            "OpenAI-compatible 端点（vLLM/Ollama/LM Studio/自备 API）；密钥仅从环境变量读取、"
+            "不入库不写入报告；自备远端 API 时数据发往该端点，不代表本地零外联。"
+        )
+    else:
+        provider_kind = "fixture_not_llm"
+        boundary = (
+            "fixture 是确定性离线接口测试 provider，不是 LLM；其样本输出仅证明契约/校验/事件链可运行，"
+            "不代表模型质量或真实 LLM 指标。"
+        )
     report: dict[str, Any] = {
         "schema_version": "1.0",
         "kind": "local_llm_eval",
@@ -112,18 +141,19 @@ def run_evaluation(
         "argv": list(sys.argv),
         "python": platform.python_version(),
         "provider": provider_name,
-        "provider_kind": "local_llm" if provider_name == "ollama" else "fixture_not_llm",
+        "provider_kind": provider_kind,
         "model": provider.model,
         "temperature": temperature,
         "seed": seed,
         "host": host if provider_name == "ollama" else None,
+        "base_url": (base_url or host) if provider_name == "openai_compatible" else None,
+        "api_key_env": api_key_env if provider_name == "openai_compatible" else None,
+        "api_key_present": bool(probe.get("api_key_present"))
+        if provider_name == "openai_compatible"
+        else None,
         "probe": probe,
         "status": "ok" if available else "unavailable",
-        "boundary": (
-            "本地开源 LLM 路径：Ollama 端点与本地模型；零付费、零云外联。"
-            if provider_name == "ollama"
-            else "fixture 是确定性离线接口测试 provider，不是 LLM；其样本输出仅证明契约/校验/事件链可运行，不代表模型质量或真实 LLM 指标。"
-        ),
+        "boundary": boundary,
         "samples": [],
     }
     if not available:
@@ -195,10 +225,14 @@ def run_evaluation(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ci.evaluate_local_llm")
     parser.add_argument(
-        "--provider", choices=("ollama", "fixture"), default="ollama"
+        "--provider",
+        choices=("ollama", "openai_compatible", "fixture"),
+        default="ollama",
     )
     parser.add_argument("--model")
     parser.add_argument("--host", default="http://127.0.0.1:11434")
+    parser.add_argument("--base-url")
+    parser.add_argument("--api-key-env", default="OSW_OPENAI_API_KEY")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
@@ -212,6 +246,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         temperature=args.temperature,
         seed=args.seed,
         output=Path(args.output),
+        base_url=args.base_url,
+        api_key_env=args.api_key_env,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     return 0
