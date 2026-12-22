@@ -1,7 +1,7 @@
 # 贡献指南
 
 > **文件名**：CONTRIBUTING.md（固定，不带版本号）
-> **当前版本**：v0.10 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
+> **当前版本**：v0.11 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么参与、提交规范是什么
@@ -42,6 +42,8 @@ python -m ci.run_m3_evidence                                              # M3 �
 python -m ci.sbom                                                        # SBOM 与合规矩阵
 python -m ci.run_e2e                                                     # Playwright E2E-1~10
 python -m ci.run_noise_calibration --workers 2 --threads 2               # B-1 11 变体真实标定
+python -m ci.run_noise_calibration --pdk ihp_sg13g2 --workers 2 --threads 2  # 阶段 6 IHP uart_apb 11 变体标定
+python -m ci.run_coverage --output evidence/stage6/coverage.json         # 业务 line/branch 覆盖率采集
 python -m ci.run_spm_3pdk --threads 2                                    # M4 V9 spm×3PDK 自验
 python -m ci.run_spm_noise_calibration --workers 2 --threads 2           # M4 第二 demo T 标定
 python -m ci.run_m4_evidence                                             # M4 社区化证据汇总

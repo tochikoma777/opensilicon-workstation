@@ -1,7 +1,7 @@
 # 许可证与版本锁台账
 
 > **文件名**：licenses.md（固定，不带版本号）
-> **当前版本**：v0.3 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
+> **当前版本**：v0.4 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` §8 · `原始需求-版本2.md` §5
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：本项目实际启用/锁定/测试的依赖用了什么版本、什么许可证、证据在哪
@@ -55,7 +55,7 @@
 
 ## 3. Python 依赖（venv 实测，精确锁定）
 
-`requirements.lock.txt` 保存完整锁定清单；`python -m ci.license_check --json` 实测检查 `python=32 / node=67 / eda=13`，0 违规。
+`requirements.lock.txt` 保存完整锁定清单；`python -m ci.license_check --json` 实测检查 `python=33 / node=70 / eda=13`，0 违规。
 
 | 包 | 版本 | 许可证 | 证据 |
 |---|---|---|---|
@@ -67,6 +67,7 @@
 | volare | 0.20.6 | Apache-2.0 | 元数据 `License-Expression` + GitHub API |
 | zstandard | 0.26.0 | BSD-3-Clause | 元数据 + `dist-info/licenses/LICENSE` |
 | pytest | 9.2.0 | MIT | 元数据 + `dist-info/licenses/LICENSE` |
+| coverage | 7.18.0 | Apache-2.0 | 元数据 `License: Apache-2.0` + `dist-info/licenses/LICENSE.txt` |
 | pydantic / pydantic-core | 2.14.4 / 2.50.5 | MIT | 元数据与随包 LICENSE |
 | starlette | 0.47.3 | BSD-3-Clause | 元数据与随包 LICENSE |
 | anyio / attrs / referencing / rpds-py | 4.16.0 / 26.1.0 / 0.37.0 / 2026.9.1 | MIT | 元数据与随包 LICENSE |

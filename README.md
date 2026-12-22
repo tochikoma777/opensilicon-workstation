@@ -1,7 +1,7 @@
 # OpenSilicon Workstation（OSW）
 
 > **文件名**：README.md（固定，不带版本号）
-> **当前版本**：v0.11 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
+> **当前版本**：v0.12 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` · `docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么安装、怎么跑、怎么贡献
@@ -40,6 +40,8 @@ python -m ci.run_m3_evidence                                            # M3 真
 python -m ci.sbom                                                       # SBOM 与合规矩阵
 python -m ci.run_e2e                                                    # Playwright E2E-1~10（需锁定依赖与浏览器）
 python -m ci.run_noise_calibration --workers 2 --threads 2              # B-1 真实 11 等价变体噪声标定
+python -m ci.run_noise_calibration --pdk ihp_sg13g2 --workers 2 --threads 2  # 阶段 6 IHP uart_apb 11 变体噪声标定
+python -m ci.run_coverage --output evidence/stage6/coverage.json        # 业务 line/branch 覆盖率采集
 python -m ci.run_ihp_fullchip                                           # IHP SG13G2 full-chip（需本地 IHP PDK）
 python -m ci.run_spm_3pdk --threads 2                                   # M4 V9 spm×3PDK（GF180 未获得 + 原因）
 python -m ci.run_spm_noise_calibration --workers 2 --threads 2          # M4 第二 demo spm 11 变体噪声标定
@@ -137,7 +139,7 @@ M4 真实运行证据（2026-12-22）：`evidence/m4/` 含 V9 `spm-3pdk.json`（
 | 文档版本 ↔ 代码 tag | `docs/文档维护日志.md` |
 | 在这个仓库里干活守什么 | `CODEBUDDY.md` |
 | 现在到哪、下一步 | `docs/状态.md` |
-| 这一阶段做什么 | `docs/任务卡/任务卡-阶段6-v1.0发布收口.md` |
+| 这一阶段做什么 | `docs/任务卡/任务卡-阶段7-v1.0剩余收口.md` |
 | 人怎么参与、提交规范 | `CONTRIBUTING.md` |
 | 每个 tag 交付了什么 | `CHANGELOG.md` |
 | 这一阶段交付了什么 | `docs/记录/验收报告/README.md` |

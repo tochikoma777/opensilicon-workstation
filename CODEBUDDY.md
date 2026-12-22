@@ -3,7 +3,7 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.16 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
+> **当前版本**：v0.20 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
@@ -24,6 +24,8 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | 跑单个测试用例 | `python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q` |
 | 冒烟 / 启动包文档校验 | `python tests/smoke_bootstrap.py` |
 | 跑审查门禁 | `python -m pytest tests/test_stage_review_gate.py -q` |
+| 业务 line/cond 覆盖率采集（coverage.py） | `.venv/bin/python -m ci.run_coverage --output evidence/stage6/coverage.json` |
+| IHP SG13G2 uart_apb 11 变体噪声标定 | `.venv/bin/python -m ci.run_noise_calibration --pdk ihp_sg13g2 --workers 2 --threads 2` |
 | 环境漂移检查（M0，已实现） | `OSW_THREADS=4 .venv/bin/osw doctor runs/m0/m0-pass-r1/run_manifest.json --pdk-root pdk --threads 4` |
 | 复算判定（M0，已实现） | `OSW_THREADS=4 .venv/bin/osw reproduce m0-pass-r1 --pdk-root pdk --threads 4` |
 | CLI 模块入口 | `python -m osw.cli doctor ...` / `python -m osw.cli reproduce ...`（安装后可用 `osw`） |
@@ -46,6 +48,7 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | UI 验收/性能/无障碍审计 | `.venv/bin/python -m ci.ui_audit` |
 | Playwright E2E 运行（未装依赖时如实 not_obtained） | `.venv/bin/python -m ci.run_e2e` |
 | compose 配置/冒烟检查 | `.venv/bin/python -m ci.compose_smoke` |
+| Web/API 一键启动（已实测，自动构建） | `docker compose -f deploy/docker-compose.yml up -d osw` |
 | 真实 11 等价变体噪声标定（B-1） | `.venv/bin/python -m ci.run_noise_calibration --workers 2 --threads 2` |
 | IHP SG13G2 full-chip（Chip flow，pad+seal ring） | `.venv/bin/python -m ci.run_ihp_fullchip` |
 | M4 V9 spm × 3 PDK 自验（SKY130A/IHP 实跑，GF180 未获得 + 原因） | `.venv/bin/python -m ci.run_spm_3pdk --threads 2` |
@@ -55,18 +58,17 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 
 > 前端没有独立 lint 脚本；`run build` 先执行 `tsc --noEmit` 再做 Vite 构建，类型检查即门禁。
 
-> 上表 `osw doctor` / `osw reproduce` 已在阶段 1 M0 实现；`docker compose up` 仍是设计命令，未实现，不得当作可跑命令引用。
-> PR CI（`.github/workflows/pr-smoke.yml`）使用 Python 3.13，从 M1 起安装 `requirements.lock.txt` 锁定依赖并跑全部单测 + 审查门禁 + 冒烟 + license-check + M1 证据生成；每日 CI（`.github/workflows/daily-r2.yml`）安装锁定依赖、拉取 PDK 与不可变 LibreLane 镜像、执行 R2 双跑并上传证据。
+> 上表 `osw doctor` / `osw reproduce` 已在阶段 1 M0 实现；`docker compose -f deploy/docker-compose.yml up -d osw` 已在 M3 实测（`/health` 返回 200，见 `evidence/m3/compose-smoke.json`），自动 build、无需手动构建步骤。
+> PR CI（`.github/workflows/pr-smoke.yml`）使用 Python 3.13 + Node 20，安装锁定依赖与前端依赖、构建前端、安装 Playwright Chromium，跑全部单测 + 审查门禁 + 冒烟 + license-check，并生成/上传 M1/M2/M3/M4 证据；每日 CI（`.github/workflows/daily-r2.yml`）安装锁定依赖、拉取 Sky130A PDK 与不可变 LibreLane 镜像、执行 R2 双跑并上传证据。
 > `tests/test_stage_review_gate.py` 会校验 `python -m pip install pytest`、`python -m pytest tests/ -q`、`python -m pytest tests/test_doc_headers.py -q`、`python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q`、`python tests/smoke_bootstrap.py`、`python -m pytest tests/test_stage_review_gate.py -q` 在 `CODEBUDDY.md` / `README.md` / `CONTRIBUTING.md` 三处逐字一致，改命令表时须同步三处。
 
 ## 1. 这个仓库是什么
 
-> 阶段 1（M0）已实现 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`、`pdk_configs/`、`deploy/`；阶段 2（M1）已实现 `agents/`、输入映射矩阵与 S0 双模式、结构化审查批注/Review 屏、Agent 活动屏 v1 与本地 LLM/kepler-formal 评估脚本；阶段 3（M2）已实现 FixLoop 受控回边/预算与事件、噪声纪律/Criterion Evaluator、Compare 噪声带、Diagnostics 引擎与屏、Layout v1 投影与屏、S2'/S5b 独立编码、OpenAI-compatible provider 与 M2 证据脚本；阶段 4（M3）已实现 PDKAdapter/IHP 配置（锁定 IHP-Open-PDK `c4b8b4...`）、SBOM/合规矩阵、compose up 实测、离线包、Evidence/Traceability 屏、KLayout 真实服务端瓦片、Playwright E2E-1~10（10/10）、B-1 真实 11 变体标定（Sky130A T=[0,0]）、IHP full-chip GDS（83 pads + seal ring）与 `evidence/m3/`（run_id=`m3-evidence-002`，V1~V8 5/8：V2/V3/V4/V5/V6）；阶段 5（M4，已完成）已实现自建 `demo/spm` 与 V9 逐 PDK 自验（SKY130A/IHP pass、GF180MCU 未获得 + 原因）、第二 demo spm 11 变体真实 T 标定（T=[0,0]）、V10 外部贡献者 not_obtained + 原因、WASM 版图 adapter 原型、RFC/贡献模板、英文 README/CONTRIBUTING、社区演示材料与 M4 证据脚本；V1~V8 仍 5/8（V1/V7/V8 未通过，边界见 `docs/状态.md` §7/§8）。
+> 阶段 1（M0）已实现 `orchestrator/`、`adapters/`、`osw/`、`web/`、`ci/`、`demo/uart_apb/`、`pdk_configs/`、`deploy/`；阶段 2（M1）已实现 `agents/`、输入映射矩阵与 S0 双模式、结构化审查批注/Review 屏、Agent 活动屏 v1 与本地 LLM/kepler-formal 评估脚本；阶段 3（M2）已实现 FixLoop 受控回边/预算与事件、噪声纪律/Criterion Evaluator、Compare 噪声带、Diagnostics 引擎与屏、Layout v1 投影与屏、S2'/S5b 独立编码、OpenAI-compatible provider 与 M2 证据脚本；阶段 4（M3）已实现 PDKAdapter/IHP 配置（锁定 IHP-Open-PDK `c4b8b4...`）、SBOM/合规矩阵、compose up 实测、离线包、Evidence/Traceability 屏、KLayout 真实服务端瓦片、Playwright E2E-1~10（10/10）、B-1 真实 11 变体标定（Sky130A T=[0,0]）、IHP full-chip GDS（83 pads + seal ring）与 `evidence/m3/`（run_id=`m3-evidence-002`，V1~V8 5/8：V2/V3/V4/V5/V6）；阶段 5（M4，已完成）已实现自建 `demo/spm` 与 V9 逐 PDK 自验（SKY130A/IHP pass、GF180MCU 未获得 + 原因）、第二 demo spm 11 变体真实 T 标定（T=[0,0]）、V10 外部贡献者 not_obtained + 原因、WASM 版图 adapter 原型、RFC/贡献模板、英文 README/CONTRIBUTING、社区演示材料与 M4 证据脚本；阶段 6 V7 IHP NoiseProfile 已真实标定通过，V1~V8 现 6/8（V1/V8 未通过，边界见 `docs/状态.md` §7/§8）。
 
-- 当前最新代码里程碑 tag 为 `v0.5.0-m4`（阶段 5 M4 已完成，待负责人验收）；阶段 6 任务卡 `docs/任务卡/任务卡-阶段6-v1.0发布收口.md` 状态为待执行；Agent 不得自行进入阶段 6、不得提前打 `v1.0.0`。
+- 当前最新代码里程碑 tag 为 `v0.5.0-m4`（阶段 5 M4 已完成，待负责人验收）；阶段 6 已完成并由负责人 `/end` 收尾（无阶段 tag，报告 `docs/记录/验收报告/阶段6-—-2026-12-22.md`），阶段 7 任务卡 `docs/任务卡/任务卡-阶段7-v1.0剩余收口.md` 状态为待执行；Agent 不得自行进入阶段 7、不得提前打 `v1.0.0`。
 - `agents/` 为 M1 正式实现（外置提示词 + JSON Schema + 工具边界 + 四层上下文预算 + AgentInvocation/事件审计）；`tests/test_project_skeleton.py` 校验其提示词与 schema 存在；M2 `OpenAICompatibleProvider` 密钥仅经环境变量读取、不写报告/不入库。
-- M4 已完成待验收：命令见 §0；GF180MCU/V10 外部贡献者/WASM 真实浏览器/外部试用仍须标「未获得/未通过 + 原因」，不得伪造。阶段 6（v1.0 发布前收口）不要提前实现。
-- M4 已完成待验收：命令见 §0；GF180MCU、V10 外部贡献者、WASM 真实浏览器、外部试用仍须标「未获得/未获得 + 原因」，不得伪造。阶段 6（v1.0 发布前收口）不要提前实现。
+- 阶段 6 已完成待验收：V7 IHP NoiseProfile 通过；V1 按 D19 冻结 not_passed（KLayout LVS 真实失败 + coverage 68.43%）；V8/外部试用未获得 + 原因；GF180MCU PDK、WASM 真实浏览器仍须标「未获得 + 原因」，不得伪造。阶段 7 不要提前实现。
 
 OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源 LLM 的人机协同数字芯片开发工作站；输入功能需求，产出开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的完整 GDSII；全流程状态、日志、审查、迭代、证据与交互在 Web UI 完成。
 
@@ -120,7 +122,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | 定稿门禁 / 变更溯源 | `python -m pytest tests/test_stage_review_gate.py -q`；变更溯源记录每条含来源 / 真实性证据 / 正优化判定 / 裁决状态；任一失败即停下 |
 | `.codebuddy/commands/` | `/start` / `/end` 边界（无卡→停、挂起→停、失败→停、未开始下一阶段）不得删 |
 
-### 4.1 当前已实现代码地图（M0~M3，tag `v0.4.0-m3`）
+### 4.1 当前已实现代码地图（M0~M4，tag `v0.5.0-m4`）
 
 | 路径 | 职责与关键入口 |
 |---|---|
@@ -155,7 +157,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `web/backend/evidence.py` | Evidence 四段式卡片/SR 徽标/ci-bot 可见/离线导出（失败 Run 可导出不可发布）、`traceability_projection()`、`/api/v1/runs/{id}/evidence`、`/traceability` |
 | `ci/ui_audit.py` / `ci/run_e2e.py` / `web/frontend/e2e/` | 16 条 UI 验收、9 屏+3 抽屉+⌘K、对比度/包体/API P95 审计；Playwright E2E-1~10 规格与如实 unavailable 报告 |
 | `ci/v_checks.py` / `ci/run_m3_evidence.py` | V1~V8 逐项 honest 判定、M3 运行时证据生成（不伪造 IHP/T/LLM/E2E） |
-| `ci/run_noise_calibration.py` / `ci/triple_criterion.py` | 11 个等价 uart_apb 变体（文件顺序/模块与内部信号重命名）真实 LibreLane 运行标定 Sky130A NoiseProfile、R1/R2 三重判据 |
+| `ci/run_noise_calibration.py` / `ci/triple_criterion.py` | 11 个等价 uart_apb 变体（文件顺序/模块与内部信号重命名）真实 LibreLane 运行标定 NoiseProfile（支持 `--pdk sky130a|ihp_sg13g2`）、R1/R2 三重判据；`ci/run_coverage.py` 业务 Python line/branch 覆盖率采集 |
 | `ci/run_ihp_fullchip.py` + `demo/uart_apb/ihp_chip/` | IHP SG13G2 full-chip：83 pad wrapper + SDC + Chip flow 配置；锁定 IHP-Open-PDK `c4b8b4...`（含 pycell4klayout-api/pypreprocessor 子模块） |
 | `ci/traceability_demo.py` | 从 demo spec/RTL/TB + M0 证据派生真实需求追踪边（实现/测试/覆盖边界/审批） |
 | `ci/run_spm_3pdk.py` / `ci/run_spm_noise_calibration.py` | M4 V9 spm（自建第二 demo）在 SKY130A/IHP SG13G2 真实 LibreLane 运行并逐项记录 DRC/LVS/STA/T；GF180MCU 缺 PDK 写未获得；11 变体 T 标定 |
@@ -179,6 +181,8 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 - M1：`test_m1_input_mapping.py`、`test_m1_agents.py`、`test_m1_review_agent.py`、`test_m1_e2e.py`：输入映射/S0 双模式、Agent schema/工具边界/上下文预算/审计、Review 与 Agent 投影、端到端证据链
 - M2：`test_m2_core.py`、`test_m2_projections.py`、`test_m2_e2e.py`：噪声纪律/Criterion、受控回边/预算/STALE/ApprovalExpired、诊断引擎/二次确认、Compare 噪声带、Layout `.lyp`/µm DRC/像素拒绝、形式层独立编码、OpenAI-compatible provider、M2 证据与 REST 回放最小 E2E
 - M3：`test_m3_pdk.py`、`test_m3_sbom.py`、`test_m3_evidence.py`、`test_m3_layout_tiles.py`、`test_m3_release.py`：PDKAdapter/双 PDK、SBOM/离线包/compose、Evidence/追踪矩阵、KLayout 瓦片、UI audit/V1~V8/M3 证据生成
+- M4：`test_m4_spm.py`、`test_m4_community.py`：V9 spm × 3 PDK 自验（SKY130A/IHP pass、GF180MCU unavailable 诚实边界）、RFC/贡献模板、英文文档、WASM 原型边界、V10 外部贡献者未获得 + 原因与 11 变体标定规格
+- 阶段 6：`test_stage6_coverage.py`：coverage.py line/branch 汇总与 V1 覆盖率/V1 不放行边界；`test_stage6_v7.py`：IHP uart_apb 标定目标与 profile 聚合
 
 ### 4.3 环境与产物边界
 
@@ -212,6 +216,6 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 ## 7. 空态登记
 
-- `—`：代码 tag 已产生 `v0.1.0-m0` / `v0.2.0-m1` / `v0.3.0-m2` / `v0.4.0-m3` / `v0.5.0-m4` · 业务签核覆盖率（line/cond 未采集 L-2；VCD toggle 71.9% 仅作覆盖边边界说明）· 噪声阈值 T（Sky130A×uart_apb 与 Sky130A×spm 实测 T=[0,0]；IHP×uart_apb/spm 未标定）· 本项目实测数据已回填部分，未测项仍留空 · 后续阶段 `/end` 验收报告（阶段 -1/0/1/2/3/4/5 已归档）· 成本账单 · V10 外部贡献者/试用者记录 · GF180MCU PDK。
-- 可跑测试包括 M0 契约、状态机、Adapter、沙箱、CLI、UI 投影、证据/许可/M0 流程测试，M1 输入映射、Agent 契约/治理/工具边界、Review/Agent 投影、M1 e2e，M2 核心/投影/最小 E2E，以及 M3/M4 测试（当前 250 passed）；PR CI（`.github/workflows/pr-smoke.yml`）安装锁定依赖后跑全部单测 + 门禁 + 冒烟 + license-check + M1/M2/M3/M4 证据生成（远端运行尚未观测），`.github/workflows/daily-r2.yml` 跑每日 R2/证据（远端定时运行尚未观测）。
+- `—`：代码 tag 已产生 `v0.1.0-m0` / `v0.2.0-m1` / `v0.3.0-m2` / `v0.4.0-m3` / `v0.5.0-m4` · 业务签核覆盖率（line/cond 68.43% 低于 90% 阈值，V1 not_passed）· 噪声阈值 T（Sky130A×uart_apb、Sky130A×spm、IHP×uart_apb 实测 T=[0,0]；IHP×spm 未标定）· 本项目实测数据已回填部分，未测项仍留空 · 后续阶段 `/end` 验收报告（阶段 -1/0/1/2/3/4/5/6 已归档；阶段 6 无 tag）· 成本账单 · V10 外部贡献者/试用者记录 · GF180MCU PDK。
+- 可跑测试包括 M0 契约、状态机、Adapter、沙箱、CLI、UI 投影、证据/许可/M0 流程测试，M1 输入映射、Agent 契约/治理/工具边界、Review/Agent 投影、M1 e2e，M2 核心/投影/最小 E2E，M3/M4 测试及阶段 6 coverage/V7 测试（当前 255 passed；V1~V8 6/8 pass，V1/V8 not_passed）；PR CI（`.github/workflows/pr-smoke.yml`）安装锁定依赖后跑全部单测 + 门禁 + 冒烟 + license-check + 覆盖率采集 + M1/M2/M3/M4 证据生成（远端运行尚未观测），`.github/workflows/daily-r2.yml` 跑每日 R2/证据（远端定时运行尚未观测）。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。
