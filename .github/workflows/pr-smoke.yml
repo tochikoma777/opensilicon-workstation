@@ -30,7 +30,7 @@ jobs:
           cd web/frontend
           npx playwright install chromium
           sudo npx playwright install-deps chromium
-      - name: 单测（文档头八要素 + M0/M1/M2/M3）
+      - name: 单测（文档头八要素 + M0/M1/M2/M3/M4）
         run: python -m pytest tests/ -q
       - name: 定稿审查门禁（失败即拦截，等负责人裁决）
         run: python -m pytest tests/test_stage_review_gate.py -q
@@ -80,8 +80,15 @@ jobs:
           for pkg in evidence/m3/offline-m0-pass-r1.zip evidence/m3/exports/*.zip; do
             if [ -f "$pkg" ]; then python -m ci.offline_bundle verify-package "$pkg"; fi
           done
+      - name: M4 证据汇总（V9/V10 诚实边界，不聚合全绿）
+        run: python -m ci.run_m4_evidence
       - name: 上传 M3 证据
         uses: actions/upload-artifact@v4
         with:
           name: m3-evidence-${{ github.run_id }}
           path: evidence/m3
+      - name: 上传 M4 证据
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4-evidence-${{ github.run_id }}
+          path: evidence/m4

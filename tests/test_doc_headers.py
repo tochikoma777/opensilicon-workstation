@@ -112,3 +112,54 @@ def test_current_card_is_self_contained():
     assert "## 4. DoD" in text and ("- [ ]" in text or "- [x]" in text), "DoD 不可勾选"
     assert "真实运行证据" in text, f"{card.name} 缺真实运行证据要求"
     assert "## 6. Agent 有异议可直接提" in text, "异议声明被删"
+
+
+def _section_headings(path):
+    return [
+        line.lstrip("#").strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.startswith("#")
+    ]
+
+
+def _heading_matches(heading, anchor):
+    if re.fullmatch(r"\d+(?:\.\d+)*", anchor):
+        return re.match(rf"^{re.escape(anchor)}(?:\.|\s|、|$)", heading) is not None
+    return heading.startswith(f"{anchor}、")
+
+
+def test_current_card_citations_exist():
+    card = current_card()
+    assert card is not None, "没有未完成任务卡"
+    text = card.read_text(encoding="utf-8")
+    section_zero = text.split("## 1.", 1)[0]
+    failures = []
+    for line in section_zero.splitlines():
+        parts = line.split("`")
+        source = None
+        for idx, part in enumerate(parts):
+            if idx % 2 == 1:
+                if part.endswith(".md"):
+                    source = ROOT / part
+                    if not source.is_file():
+                        failures.append(f"引用文件不存在: {part}")
+                        source = None
+                continue
+            if source is None:
+                continue
+            for anchor in re.findall(r"§([0-9]+(?:\.[0-9]+)*|[一二三四五六七八九十]+)", part):
+                headings = _section_headings(source)
+                if not any(_heading_matches(h, anchor) for h in headings):
+                    failures.append(f"{source.relative_to(ROOT)} 缺 §{anchor}")
+    assert not failures, "任务卡 §0 点名章节不存在:\n  - " + "\n  - ".join(failures)
+
+
+def test_status_doc_points_to_current_card():
+    card = current_card()
+    assert card is not None, "没有未完成任务卡"
+    status_text = (ROOT / "docs/状态.md").read_text(encoding="utf-8")
+    match = re.search(r"当前卡：([^\s）)]+\.md)", status_text)
+    assert match, "状态.md §4 未登记当前卡"
+    assert match.group(1) == card.name, (
+        f"状态.md §4 当前卡 {match.group(1)} 与实际未完成任务卡 {card.name} 不一致"
+    )
