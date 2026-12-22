@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest==9.2.0"]
+test = ["pytest==9.2.0", "coverage==7.18.0"]
 
 [project.scripts]
 osw = "osw.cli:main"

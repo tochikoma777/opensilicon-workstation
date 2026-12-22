@@ -51,6 +51,15 @@ def _latest_m0_bundle(root: Path) -> Path | None:
     return None
 
 
+def _stage6_coverage(root: Path) -> dict[str, Any] | None:
+    path = root / "evidence/stage6/coverage.json"
+    if not path.is_file():
+        return None
+    data = _read_json(path) or {}
+    metric = data.get("coverage_line_cond")
+    return metric if isinstance(metric, dict) else None
+
+
 def _evaluate_v1(root: Path, m0_bundle: Path | None) -> dict[str, Any]:
     reasons: list[str] = []
     evidence: dict[str, Any] = {}
@@ -74,7 +83,8 @@ def _evaluate_v1(root: Path, m0_bundle: Path | None) -> dict[str, Any]:
     evidence["lvs"] = {"netgen": lvs.get("netgen"), "klayout": lvs.get("klayout")}
     evidence["sta_met"] = sta.get("met")
     evidence["xor_count"] = xor.get("design__xor_difference__count")
-    evidence["coverage"] = metrics.get("coverage_line_cond")
+    coverage = metrics.get("coverage_line_cond") or _stage6_coverage(root)
+    evidence["coverage"] = coverage
     if drc.get("magic") != 0:
         reasons.append("Magic DRC 未达成 0 违例")
     if drc.get("klayout") != 0:
@@ -89,8 +99,17 @@ def _evaluate_v1(root: Path, m0_bundle: Path | None) -> dict[str, Any]:
         reasons.append("GDS 未含 pad ring")
     if xor.get("design__xor_difference__count") != 0:
         reasons.append("XOR 差异计数不为 0")
-    if metrics.get("coverage_line_cond") is None:
+    if coverage is None:
         reasons.append("未采集 line/cond 覆盖率（L-2）")
+    elif isinstance(coverage, dict):
+        threshold = float(coverage.get("threshold_percent") or 90.0)
+        value = coverage.get("combined_percent")
+        if value is None or float(value) < threshold:
+            reasons.append(
+                f"业务 line/cond 覆盖率 {value}% 低于阈值 {threshold}%"
+            )
+    elif float(coverage) < 90.0:
+        reasons.append(f"业务 line/cond 覆盖率 {coverage}% 低于阈值 90%")
     return {
         "status": "pass" if not reasons else "not_passed",
         "reasons": reasons,
@@ -422,12 +441,17 @@ def evaluate_v_checks(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ci.v_checks")
     parser.add_argument("--output")
+    parser.add_argument("--evidence-dir")
     parser.add_argument("--ui-audit")
     parser.add_argument("--traceability")
     args = parser.parse_args(argv)
     ui_audit = _read_json(Path(args.ui_audit)) if args.ui_audit else None
     traceability = _read_json(Path(args.traceability)) if args.traceability else None
-    report = evaluate_v_checks(ui_audit=ui_audit, traceability=traceability)
+    report = evaluate_v_checks(
+        ui_audit=ui_audit,
+        traceability=traceability,
+        evidence_dir=Path(args.evidence_dir) if args.evidence_dir else None,
+    )
     rendered = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     if args.output:
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)

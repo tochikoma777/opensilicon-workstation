@@ -32,6 +32,8 @@ jobs:
           sudo npx playwright install-deps chromium
       - name: 单测（文档头八要素 + M0/M1/M2/M3/M4）
         run: python -m pytest tests/ -q
+      - name: 业务 line/cond 覆盖率采集（锁定 coverage）
+        run: python -m ci.run_coverage --output evidence/stage6/coverage.json
       - name: 定稿审查门禁（失败即拦截，等负责人裁决）
         run: python -m pytest tests/test_stage_review_gate.py -q
       - name: 冒烟 + 启动包文档校验

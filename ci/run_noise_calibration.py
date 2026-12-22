@@ -29,6 +29,42 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "evidence/m3/noise-runs"
 DEFAULT_PROFILE = ROOT / "evidence/m3/noise-profile.json"
 DEFAULT_CALIBRATION = ROOT / "evidence/m3/noise-calibration.json"
+IHP_PDK_ROOT = (
+    ROOT
+    / "pdk/volare/ihp_sg13g2/versions/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c"
+)
+PDK_TARGETS: dict[str, dict[str, Any]] = {
+    "sky130a": {
+        "pdk_id": "sky130a",
+        "config_source": ROOT / "demo/uart_apb/config.yaml",
+        "pdk_root": ROOT / "pdk",
+        "run_root": ROOT / "runs/noise-calibration",
+        "output": DEFAULT_OUTPUT,
+        "profile": DEFAULT_PROFILE,
+        "calibration": DEFAULT_CALIBRATION,
+        "seed_set_ref": "uart_apb-11-variants-2026-12-21",
+        "boundary": (
+            "真实 uart_apb×SKY130A 等价变体（文件顺序/模块实例重命名/内部信号重命名）"
+            "逐次通过 M0 testbench 仿真后运行的 LibreLane Classic flow；"
+            "T 为相对 v00 参考运行的实测指标差值区间 [T_low, T_high]"
+        ),
+    },
+    "ihp_sg13g2": {
+        "pdk_id": "ihp_sg13g2",
+        "config_source": ROOT / "demo/uart_apb/config_ihp_sg13g2.yaml",
+        "pdk_root": IHP_PDK_ROOT,
+        "run_root": ROOT / "runs/stage6/noise-calibration-ihp_sg13g2",
+        "output": ROOT / "evidence/stage6/ihp-noise-uart-apb",
+        "profile": ROOT / "evidence/stage6/noise-profile-ihp_sg13g2.json",
+        "calibration": ROOT / "evidence/stage6/noise-calibration-ihp_sg13g2.json",
+        "seed_set_ref": "uart_apb-ihp_sg13g2-11-variants-2026-12-22",
+        "boundary": (
+            "真实 uart_apb×IHP SG13G2 等价变体（文件顺序/模块实例重命名/内部信号重命名）"
+            "逐次通过 M0 testbench 仿真后运行的 LibreLane Classic flow；"
+            "T 为相对 v00 参考运行的实测指标差值区间 [T_low, T_high]"
+        ),
+    },
+}
 RTL_FILES = ("rtl/fifo.v", "rtl/uart_tx.v", "rtl/uart_rx.v", "rtl/uart_top.v")
 DEFAULT_ORDER = ["dir::rtl/fifo.v", "dir::rtl/tx.v", "dir::rtl/uart_rx.v", "dir::rtl/uart_top.v"]
 
@@ -224,14 +260,20 @@ def _apply_renames(workspace: Path, renames: Mapping[str, Mapping[str, str]]) ->
         path.write_text(text, encoding="utf-8")
 
 
-def materialize_variant(spec: Mapping[str, Any], workspace: Path, *, threads: int) -> None:
+def materialize_variant(
+    spec: Mapping[str, Any],
+    workspace: Path,
+    *,
+    threads: int,
+    config_source: Path,
+) -> None:
     prepare_workspace(workspace, threads=threads)
-    _apply_renames(workspace, spec.get("renames") or {})
     config_path = workspace / "config.yaml"
-    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config = yaml.safe_load(config_source.read_text(encoding="utf-8"))
     config["VERILOG_FILES"] = list(spec["order"])
     config["ROUTING_CORES"] = threads
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    _apply_renames(workspace, spec.get("renames") or {})
 
 
 def _calibration_metrics(raw: Mapping[str, Any]) -> dict[str, float | None]:
@@ -258,18 +300,26 @@ def run_variant(
     spec: Mapping[str, Any],
     *,
     root: Path = ROOT,
+    pdk_id: str = "sky130a",
+    config_source: Path | None = None,
+    pdk_root: Path | None = None,
+    run_root_base: Path | None = None,
     output_dir: Path = DEFAULT_OUTPUT,
     threads: int = 2,
     force: bool = False,
     validate_only: bool = False,
 ) -> dict[str, Any]:
+    target = PDK_TARGETS[pdk_id]
+    config_source = config_source or Path(target["config_source"])
+    pdk_root = Path(pdk_root or target["pdk_root"])
+    run_root_base = Path(run_root_base or target["run_root"])
     variant_id = str(spec["id"])
     result_path = output_dir / f"{variant_id}.json"
     if result_path.is_file() and not force:
         existing = json.loads(result_path.read_text(encoding="utf-8"))
         if existing.get("status") == "pass":
             return existing
-    run_root = root / "runs" / "noise-calibration" / variant_id
+    run_root = run_root_base / variant_id
     workspace = run_root / "workspace"
     if workspace.exists():
         if not force:
@@ -277,8 +327,9 @@ def run_variant(
         import shutil
 
         shutil.rmtree(workspace)
-    materialize_variant(spec, workspace, threads=threads)
-    pdk_root = root / "pdk"
+    materialize_variant(
+        spec, workspace, threads=threads, config_source=config_source
+    )
     started = time.time()
     sim = run_simulation(workspace, pdk_root, variant_id)
     result: dict[str, Any] = {
@@ -287,7 +338,7 @@ def run_variant(
         "label": spec["label"],
         "order": list(spec["order"]),
         "renames": spec.get("renames") or {},
-        "pdk_id": "sky130a",
+        "pdk_id": pdk_id,
         "design_id": "uart_apb",
         "threads": threads,
         "simulation_passed": bool(sim.get("passed")),
@@ -388,16 +439,19 @@ def _write_result(path: Path, payload: Mapping[str, Any]) -> None:
     )
 
 
-def aggregate(results: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def aggregate(
+    results: Sequence[Mapping[str, Any]], *, pdk_id: str = "sky130a"
+) -> dict[str, Any]:
+    target = PDK_TARGETS[pdk_id]
     passed = [item for item in results if item.get("status") == "pass"]
     profile = calibrate_noise_profile(
         [item["calibration_metrics"] for item in passed],
         design_id="uart_apb",
-        pdk_id="sky130a",
-        seed_set_ref="uart_apb-11-variants-2026-12-21",
+        pdk_id=pdk_id,
+        seed_set_ref=str(target["seed_set_ref"]),
     ) if len(passed) >= 11 else {
         "design_id": "uart_apb",
-        "pdk_id": "sky130a",
+        "pdk_id": pdk_id,
         "method": "paired>=11",
         "n_runs": len(passed),
         "calibrated": False,
@@ -406,11 +460,7 @@ def aggregate(results: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     }
     profile.update(
         source_ref="real-librelane-11-variants",
-        boundary=(
-            "真实 uart_apb×SKY130A 等价变体（文件顺序/模块实例重命名/内部信号重命名）"
-            "逐次通过 M0 testbench 仿真后运行的 LibreLane Classic flow；"
-            "T 为相对 v00 参考运行的实测指标差值区间 [T_low, T_high]"
-        ),
+        boundary=str(target["boundary"]),
         generated_at=_utc_now(),
         variants=[item.get("variant_id") for item in passed],
     )
@@ -419,7 +469,7 @@ def aggregate(results: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "kind": "noise_calibration",
         "generated_at": _utc_now(),
         "design_id": "uart_apb",
-        "pdk_id": "sky130a",
+        "pdk_id": pdk_id,
         "method": "paired>=11 equivalent variants (real LibreLane runs)",
         "required_runs": 11,
         "n_runs": len(passed),
@@ -444,26 +494,33 @@ def aggregate(results: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ci.run_noise_calibration")
-    parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT))
-    parser.add_argument("--profile-output", default=str(DEFAULT_PROFILE))
-    parser.add_argument("--calibration-output", default=str(DEFAULT_CALIBRATION))
+    parser.add_argument("--pdk", choices=sorted(PDK_TARGETS), default="sky130a")
+    parser.add_argument("--output-dir", default=None)
+    parser.add_argument("--profile-output", default=None)
+    parser.add_argument("--calibration-output", default=None)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--variants", default="0-10")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--validate-only", action="store_true")
     args = parser.parse_args(argv)
+    target = PDK_TARGETS[args.pdk]
+    output_dir = Path(args.output_dir or target["output"])
+    profile_output = Path(args.profile_output or target["profile"])
+    calibration_output = Path(
+        args.calibration_output or target["calibration"]
+    )
     if "-" in args.variants:
         start, end = (int(part) for part in args.variants.split("-", 1))
         selected = list(range(start, end + 1))
     else:
         selected = [int(part) for part in args.variants.split(",") if part.strip()]
-    output_dir = Path(args.output_dir)
     results: list[dict[str, Any]] = []
     if args.validate_only or args.workers <= 1:
         for index in selected:
             result = run_variant(
                 VARIANT_SPECS[index],
+                pdk_id=args.pdk,
                 output_dir=output_dir,
                 threads=args.threads,
                 force=args.force,
@@ -477,6 +534,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 pool.submit(
                     run_variant,
                     VARIANT_SPECS[index],
+                    pdk_id=args.pdk,
                     output_dir=output_dir,
                     threads=args.threads,
                     force=args.force,
@@ -495,9 +553,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         path = output_dir / f"{spec['id']}.json"
         if path.is_file():
             all_results.append(json.loads(path.read_text(encoding="utf-8")))
-    aggregate_result = aggregate(all_results)
-    _write_result(Path(args.profile_output), aggregate_result["profile"])
-    _write_result(Path(args.calibration_output), aggregate_result["calibration"])
+    aggregate_result = aggregate(all_results, pdk_id=args.pdk)
+    _write_result(profile_output, aggregate_result["profile"])
+    _write_result(calibration_output, aggregate_result["calibration"])
     print(json.dumps(aggregate_result["profile"], ensure_ascii=False, indent=2, sort_keys=True))
     return 0 if aggregate_result["profile"].get("calibrated") else 1
 
