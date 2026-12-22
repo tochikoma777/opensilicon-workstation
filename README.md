@@ -1,7 +1,7 @@
 # OpenSilicon Workstation（OSW）
 
 > **文件名**：README.md（固定，不带版本号）
-> **当前版本**：v0.9 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
+> **当前版本**：v0.11 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` · `docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么安装、怎么跑、怎么贡献
@@ -19,11 +19,11 @@
 
 ## 五分钟上手
 
-> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）、阶段 2 = M1 规格与生成（tag `v0.2.0-m1`）、阶段 3 = M2 物理段闭环（tag `v0.3.0-m2`）与阶段 4 = M3 硬化与发布（tag `v0.4.0-m3`，待负责人验收；DoD 6 ✅ / 1 ⚠️，V1~V8 5/8 如实未全绿）。M3 含 IHP SG13G2 full-chip GDS（pad ring + seal ring）、双 PDK 可比较契约、SBOM/合规矩阵、compose up 实测、离线证据包、Evidence/Traceability 屏、KLayout 真实瓦片、Playwright E2E-1~10 10/10、Sky130A 11 变体真实 T 标定与 V1~V8 验收脚本。以下命令在项目根目录执行，推荐先激活 `.venv`：
+> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）、阶段 2 = M1 规格与生成（tag `v0.2.0-m1`）、阶段 3 = M2 物理段闭环（tag `v0.3.0-m2`）、阶段 4 = M3 硬化与发布（tag `v0.4.0-m3`，待负责人验收；DoD 6 ✅ / 1 ⚠️，V1~V8 5/8 如实未全绿）与阶段 5 = M4 社区化（tag `v0.5.0-m4`，待负责人验收；V9 两 PDK 真实 pass、GF180MCU 未获得 + 原因，V10 外部贡献者 not_obtained + 原因，第二 demo spm T 已标定，未打 `v1.0.0`）。M3 含 IHP SG13G2 full-chip GDS（pad ring + seal ring）、双 PDK 可比较契约、SBOM/合规矩阵、compose up 实测、离线证据包、Evidence/Traceability 屏、KLayout 真实瓦片、Playwright E2E-1~10 10/10、Sky130A 11 变体真实 T 标定与 V1~V8 验收脚本。以下命令在项目根目录执行，推荐先激活 `.venv`：
 
 ```bash
 python -m pip install --constraint requirements.lock.txt -e '.[test]'   # 锁定依赖
-python -m pytest tests/ -q                                              # 全部测试（当前 238 passed）
+python -m pytest tests/ -q                                              # 全部测试（当前 250 passed）
 python tests/smoke_bootstrap.py                                         # 启动包冒烟
 python -m ci.license_check --json                                       # 许可证/版本锁检查
 python -m ci.fetch_pdk --pdk-root pdk                                   # 拉取并校验 Sky130A
@@ -41,6 +41,9 @@ python -m ci.sbom                                                       # SBOM �
 python -m ci.run_e2e                                                    # Playwright E2E-1~10（需锁定依赖与浏览器）
 python -m ci.run_noise_calibration --workers 2 --threads 2              # B-1 真实 11 等价变体噪声标定
 python -m ci.run_ihp_fullchip                                           # IHP SG13G2 full-chip（需本地 IHP PDK）
+python -m ci.run_spm_3pdk --threads 2                                   # M4 V9 spm×3PDK（GF180 未获得 + 原因）
+python -m ci.run_spm_noise_calibration --workers 2 --threads 2          # M4 第二 demo spm 11 变体噪声标定
+python -m ci.run_m4_evidence                                            # M4 社区化证据汇总
 docker compose -f deploy/docker-compose.yml up -d osw                   # 一键部署（自动构建，无需手动 build）
 npm --prefix web/frontend run build                                     # 前端生产构建
 ```
@@ -56,6 +59,8 @@ M1 真实运行证据（2026-12-20）：`evidence/m1/` 含 run_id=`m1-evidence-0
 M2 真实运行证据（2026-12-21）：`evidence/m2/` 含 run_id=`m2-evidence-001` 的 78 条事件、FixLoop/受控回边/NoiseSuppressed、Compare/Diagnostics/Layout/Formal 投影与 OpenAI-compatible unavailable 报告；fixture NoiseProfile 明确非真实 T 标定，V3/V8 保持不通过。
 
 M3 真实运行证据（2026-12-22）：`evidence/m3/` run_id=`m3-evidence-002`（68 事件，含 SBOM/合规矩阵、离线校验、compose up、E2E-1~10 10/10、Traceability 101 边、IHP full-chip pad+seal ring GDS、Sky130A 11 变体 T=[0,0]、V1~V8 5/8 判定）；详见 `docs/记录/验收报告/阶段4-v0.4.0-m3-2026-12-22.md`。
+
+M4 真实运行证据（2026-12-22）：`evidence/m4/` 含 V9 `spm-3pdk.json`（SKY130A/IHP SG13G2 真实 pass；GF180MCU 未获得 + 原因）、spm 11 变体真实 T 标定 `noise-profile-spm-sky130a.json`（calibrated=true、n_runs=11、T=[0,0]）、V10 外部贡献者 not_obtained + 原因 `v10-community.json`、社区演示 `demo-day.json` 与汇总 `evidence.json`；详见 `docs/记录/验收报告/阶段5-v0.5.0-m4-2026-12-22.md`。
 
 ## 实测结果
 
@@ -132,7 +137,7 @@ M3 真实运行证据（2026-12-22）：`evidence/m3/` run_id=`m3-evidence-002`�
 | 文档版本 ↔ 代码 tag | `docs/文档维护日志.md` |
 | 在这个仓库里干活守什么 | `CODEBUDDY.md` |
 | 现在到哪、下一步 | `docs/状态.md` |
-| 这一阶段做什么 | `docs/任务卡/任务卡-阶段3-M2物理段闭环.md` |
+| 这一阶段做什么 | `docs/任务卡/任务卡-阶段6-v1.0发布收口.md` |
 | 人怎么参与、提交规范 | `CONTRIBUTING.md` |
 | 每个 tag 交付了什么 | `CHANGELOG.md` |
 | 这一阶段交付了什么 | `docs/记录/验收报告/README.md` |

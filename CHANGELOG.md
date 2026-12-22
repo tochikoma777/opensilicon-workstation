@@ -1,11 +1,19 @@
 # CHANGELOG
 
 > **文件名**：CHANGELOG.md（固定，不带版本号）
-> **当前版本**：v0.5 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
+> **当前版本**：v0.6 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：每个 tag 交付了什么
 > CHANGELOG 只记录 tag 交付；无 tag 的文档刷新不记条目。
+
+## v0.5.0-m4 — 2026-12-22
+
+阶段 5 = M4 社区化代码里程碑（代码/测试提交 `89da906c729fd2e6b12568d414f32a7911d5e9ec`）。
+
+- 交付：自建 `demo/spm`（8×8 有符号串并乘法器 + testbench）与 `ci/run_spm_3pdk.py`（V9：SKY130A/IHP SG13G2 真实 LibreLane pass、GF180MCU 未获得 + 原因）；`ci/run_spm_noise_calibration.py` 完成第二 demo spm SKY130A 11 变体真实标定（`evidence/m4/noise-profile-spm-sky130a.json`，T=[0,0]）；`ci/run_m4_evidence.py` 与 V10 社区挑战诚实记录（外部贡献者 not_obtained + 原因）；`web/frontend/src/wasmLayoutAdapter.ts` WASM 版图 adapter 原型（实验性、不作权威依赖、不落像素持久化）；`docs/rfcs/` 模板、`.github/PULL_REQUEST_TEMPLATE.md`、新 adapter/PDK/demo 模板；`README.en.md` / `CONTRIBUTING.en.md` 英文翻译；`docs/community/` 社区演示材料与反馈台账；M4 测试与 CI 证据步骤。
+- 已知问题 / 边界：V9 GF180MCU PDK 未获得；spm IHP NoiseProfile 未标定（IHP T 配对 unevaluated）；V10 外部贡献者复算与 3 名外部试用者 US-1 未获得（不编造）；WASM 仅原型与构建检查，真实浏览器运行未获得 + 原因；社区演示截图未获得 + 原因；V1~V8 仍 5/8（V1/V7/V8 原边界未变），未打 `v1.0.0`；远端 CI 无 git remote 未观测（L-1）。
+- 运行证据：`evidence/m4/`（`spm-3pdk.json`、`noise-profile-spm-sky130a.json`、`spm-noise-calibration.json`、`v10-community.json`、`demo-day.json`、`evidence.json` 非空；11 次真实 spm 标定约 6m21s）；详见 `docs/记录/验收报告/阶段5-v0.5.0-m4-2026-12-22.md`。
 
 ## v0.4.0-m3 — 2026-12-22
 

@@ -1,7 +1,7 @@
 # OpenSilicon Workstation (OSW)
 
 > **文件名**：README.en.md（固定，不带版本号）
-> **当前版本**：v0.1 · **对应 tag**：`v0.4.0-m3` · **生成日期**：2026-12-22
+> **当前版本**：v0.1 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
 > **维护方**：Agent · **上游文档**：`README.md`（中文权威）
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：human install / run / contribute (English translation, no new conclusions)
