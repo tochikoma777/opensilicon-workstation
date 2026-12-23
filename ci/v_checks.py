@@ -51,16 +51,41 @@ def _latest_m0_bundle(root: Path) -> Path | None:
     return None
 
 
-def _stage6_coverage(root: Path) -> dict[str, Any] | None:
-    path = root / "evidence/stage6/coverage.json"
-    if not path.is_file():
-        return None
-    data = _read_json(path) or {}
-    metric = data.get("coverage_line_cond")
-    return metric if isinstance(metric, dict) else None
+def _rtl_coverage(root: Path, evidence_dir: Path) -> dict[str, Any] | None:
+    candidates: list[Path] = []
+    for base in (
+        evidence_dir,
+        evidence_dir / "rtl-coverage",
+        root / "evidence/rtl-coverage",
+        root / "evidence/stage7/rtl-coverage",
+    ):
+        if base.is_dir():
+            candidates.extend(
+                sorted(base.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+            )
+    seen: set[Path] = set()
+    for path in candidates:
+        resolved = path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        data = _read_json(path) or {}
+        if (
+            isinstance(data, dict)
+            and data.get("kind") == "rtl_coverage"
+            and data.get("design_id") == "uart_apb"
+        ):
+            try:
+                source = str(path.relative_to(root))
+            except ValueError:
+                source = str(path)
+            return {"source": source, "data": data}
+    return None
 
 
-def _evaluate_v1(root: Path, m0_bundle: Path | None) -> dict[str, Any]:
+def _evaluate_v1(
+    root: Path, m0_bundle: Path | None, evidence_dir: Path
+) -> dict[str, Any]:
     reasons: list[str] = []
     evidence: dict[str, Any] = {}
     if m0_bundle is None:
@@ -83,8 +108,39 @@ def _evaluate_v1(root: Path, m0_bundle: Path | None) -> dict[str, Any]:
     evidence["lvs"] = {"netgen": lvs.get("netgen"), "klayout": lvs.get("klayout")}
     evidence["sta_met"] = sta.get("met")
     evidence["xor_count"] = xor.get("design__xor_difference__count")
-    coverage = metrics.get("coverage_line_cond") or _stage6_coverage(root)
-    evidence["coverage"] = coverage
+    rtl_coverage = _rtl_coverage(root, evidence_dir)
+    if rtl_coverage is None:
+        coverage = None
+        evidence["coverage"] = None
+        reasons.append("未采集 RTL line/condition/FSM/toggle 覆盖率（D20/L-3）")
+    else:
+        coverage_report = rtl_coverage["data"]
+        cov = coverage_report.get("coverage") if isinstance(coverage_report.get("coverage"), dict) else {}
+        coverage = {
+            "source": rtl_coverage["source"],
+            "status": coverage_report.get("status"),
+            "simulation_passed": coverage_report.get("simulation_passed"),
+            "line_percent": cov.get("line_percent"),
+            "branch_percent": cov.get("branch_percent"),
+            "condition_percent": cov.get("condition_percent"),
+            "toggle_percent": cov.get("toggle_percent"),
+            "line_condition_percent": cov.get("line_condition_percent"),
+            "threshold_percent": coverage_report.get("threshold_percent"),
+            "fsm_coverage": coverage_report.get("fsm_coverage"),
+            "reasons": coverage_report.get("reasons"),
+        }
+        evidence["coverage"] = coverage
+        value = cov.get("line_condition_percent")
+        threshold = float(coverage_report.get("threshold_percent") or 90.0)
+        if coverage_report.get("status") != "pass" or coverage_report.get("simulation_passed") is not True:
+            detail = coverage_report.get("reasons") or f"status={coverage_report.get('status')}"
+            reasons.append(f"RTL 仿真/覆盖率未通过：{detail}")
+        elif value is None or float(value) < threshold:
+            reasons.append(f"RTL line/condition 覆盖率 {value}% 低于阈值 {threshold}%")
+        if cov.get("toggle_percent") is None:
+            reasons.append("未采集 RTL 翻转覆盖率")
+        if not coverage_report.get("fsm_coverage"):
+            reasons.append("未采集 RTL 状态机覆盖率")
     if drc.get("magic") != 0:
         reasons.append("Magic DRC 未达成 0 违例")
     if drc.get("klayout") != 0:
@@ -99,17 +155,6 @@ def _evaluate_v1(root: Path, m0_bundle: Path | None) -> dict[str, Any]:
         reasons.append("GDS 未含 pad ring")
     if xor.get("design__xor_difference__count") != 0:
         reasons.append("XOR 差异计数不为 0")
-    if coverage is None:
-        reasons.append("未采集 line/cond 覆盖率（L-2）")
-    elif isinstance(coverage, dict):
-        threshold = float(coverage.get("threshold_percent") or 90.0)
-        value = coverage.get("combined_percent")
-        if value is None or float(value) < threshold:
-            reasons.append(
-                f"业务 line/cond 覆盖率 {value}% 低于阈值 {threshold}%"
-            )
-    elif float(coverage) < 90.0:
-        reasons.append(f"业务 line/cond 覆盖率 {coverage}% 低于阈值 90%")
     return {
         "status": "pass" if not reasons else "not_passed",
         "reasons": reasons,
@@ -411,7 +456,7 @@ def evaluate_v_checks(
     evidence_dir = Path(evidence_dir) if evidence_dir else root / "evidence/m3"
     m0_bundle = _latest_m0_bundle(root)
     results = {
-        "V1": _evaluate_v1(root, m0_bundle),
+        "V1": _evaluate_v1(root, m0_bundle, evidence_dir),
         "V2": _evaluate_v2(root),
         "V3": _evaluate_v3(root, m0_bundle, evidence_dir),
         "V4": _evaluate_v4(root, traceability),

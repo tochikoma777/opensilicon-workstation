@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import platform
 import shlex
@@ -85,17 +86,21 @@ def run_evaluation(
     seed: int,
     output: Path,
     base_url: str | None = None,
-    api_key_env: str = "OSW_OPENAI_API_KEY",
+    api_key_env: str = "OSW_LLM_API_KEY",
+    timeout_seconds: float = 30.0,
 ) -> dict[str, Any]:
     if provider_name == "ollama":
         provider: Any = OllamaProvider(
-            model=model or "qwen2.5:0.5b-instruct", host=host
+            model=model or "qwen2.5:0.5b-instruct",
+            host=host,
+            timeout_seconds=timeout_seconds,
         )
     elif provider_name == "openai_compatible":
         provider = OpenAICompatibleProvider(
             model=model or "local-model",
             base_url=base_url or host,
             api_key_env=api_key_env,
+            timeout_seconds=timeout_seconds,
         )
     elif provider_name == "fixture":
         provider = FixtureProvider(model=model or "fixture-v1")
@@ -192,6 +197,7 @@ def run_evaluation(
                             "model": provider.model,
                             "temperature": temperature,
                             "seed": seed,
+                            "timeout_seconds": timeout_seconds,
                         },
                         workspace=workspace,
                         feedback_directives=sample["feedback_directives"],
@@ -232,22 +238,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--model")
     parser.add_argument("--host", default="http://127.0.0.1:11434")
     parser.add_argument("--base-url")
-    parser.add_argument("--api-key-env", default="OSW_OPENAI_API_KEY")
+    parser.add_argument("--api-key-env", default="OSW_LLM_API_KEY")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument(
         "--output", default="evidence/m1/local-llm-eval.json"
     )
     args = parser.parse_args(argv)
+    model = args.model or os.environ.get("OSW_LLM_MODEL") or None
+    base_url = args.base_url
+    if base_url is None and args.provider == "openai_compatible":
+        base_url = os.environ.get("OSW_LLM_BASE_URL")
     report = run_evaluation(
         provider_name=args.provider,
-        model=args.model,
+        model=model,
         host=args.host,
         temperature=args.temperature,
         seed=args.seed,
         output=Path(args.output),
-        base_url=args.base_url,
+        base_url=base_url,
         api_key_env=args.api_key_env,
+        timeout_seconds=args.timeout,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     return 0

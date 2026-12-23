@@ -1,0 +1,25 @@
+{
+  "design_id": "uart_apb",
+  "schema_version": "1.0",
+  "fsms": [
+    {
+      "name": "rx_engine_state",
+      "scope": "dut.rx_engine",
+      "state_signal": "state",
+      "width": 2,
+      "states": {
+        "0": "IDLE",
+        "1": "START",
+        "2": "DATA",
+        "3": "STOP"
+      },
+      "transitions": [
+        [0, 1],
+        [1, 2],
+        [1, 0],
+        [2, 3],
+        [3, 0]
+      ]
+    }
+  ]
+}

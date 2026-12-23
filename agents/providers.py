@@ -183,7 +183,7 @@ class OpenAICompatibleProvider:
         model: str = "local-model",
         *,
         base_url: str = "http://127.0.0.1:8000/v1",
-        api_key_env: str = "OSW_OPENAI_API_KEY",
+        api_key_env: str = "OSW_LLM_API_KEY",
         timeout_seconds: float = 30.0,
     ):
         self.model = model

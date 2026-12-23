@@ -593,7 +593,7 @@ def run_evidence(
             seed=0,
             output=llm_output,
             base_url="http://127.0.0.1:9/unreachable",
-            api_key_env="OSW_OPENAI_API_KEY",
+            api_key_env="OSW_LLM_API_KEY",
         )
 
     # osw doctor / reproduce evidence.
