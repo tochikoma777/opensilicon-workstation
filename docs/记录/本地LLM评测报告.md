@@ -1,7 +1,7 @@
 # 本地 LLM 评测报告（M1）
 
 > **文件名**：本地LLM评测报告.md（固定，不带版本号）
-> **当前版本**：v0.3 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-21
+> **当前版本**：v0.4 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-23
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` §8 · `docs/决策台账.md` D9 / D11
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：M1 本地开源 LLM 最小接入真实验证到了什么、边界是什么
@@ -39,6 +39,13 @@
 - 实际结果（2026-12-21T13:38:23Z）：`status=unavailable`、`provider_kind=openai_compatible_endpoint`、`api_key_present=false`；`reason: openai-compatible endpoint unreachable: <urlopen error [Errno 111] Connection refused>`；未编造任何输出/token，密钥未出现在报告中。
 - 边界：**未获得 + 原因**：本机未运行可用 OpenAI-compatible 端点或 7B 级及以上本地模型；V8 保持不通过（provider 测试覆盖可用路径与密钥不泄漏，接口测试不等同真实模型能力评测）。
 
+### 2.4 阶段 7 真实 API 评测（D20/D21：当前用外部 API，本地零外联记缺口）
+
+- 凭据方式：项目根 `.env`（gitignore、权限 600）由负责人填写；命令显式 `set -a; source .env; set +a` 注入，Agent 不打印/不回显；代码不读 `.env`；密钥未出现在报告中。
+- 命令：`.venv/bin/python -m ci.evaluate_local_llm --provider openai_compatible --model deepseek-flash --timeout 240 --output evidence/stage7/local-llm-eval-api-flash.json`
+- 实际结果（2026-12-23）：`status=ok`、`provider=openai_compatible`、`provider_kind=openai_compatible_endpoint`、`model=deepseek-flash`、`api_key_present=true`、`api_key_in_report=false`；`spec_review_uart` succeeded（prompt_tokens=1007、completion_tokens=2472）；`rtl_gen_feedback` succeeded（prompt_tokens=597、completion_tokens=11959）。
+- 边界：这是**外部 OpenAI-compatible API**（数据发送到 `https://api.deepseek.com`，费用由负责人承担），**不是本地零外联**；本地零外联 LLM 按 D20/D21 记缺口/延期项。首次默认 30s 超时导致第二个样本 degraded，已新增 CLI `--timeout` 并重跑成功；`evidence/stage7/local-llm-eval-api-flash.json` 为真实运行证据。
+
 ## 3. 未获得项（诚实登记）
 
 | 项 | 状态 |
@@ -46,4 +53,6 @@
 | 真实本地模型 / OpenAI-compatible 端点样本输出与质量对比 | 未获得 + 原因：本机无可用本地 LLM 服务/权重或已配置端点；M2 探测记录 unavailable（`evidence/m2/local-llm-eval-openai-compatible.json`） |
 | 真实模型 token 与延迟 | 未获得 + 原因：Ollama 未运行，未产生调用 |
 | 本地 LLM 最低硬件配置实测 | 未获得 + 原因：无本地模型可测；设计方案 §8 预算仍为设计预算 |
-| 付费 API 成本 | 不适用：M1 不采购付费依赖、零项目付费支出 |
+| 本地零外联 LLM 跑通 | 缺口/延期（D20/D21）：本机 8GB 显存无法部署非量化 7B、外网不通；当前先用负责人提供的 API（`evidence/stage7/local-llm-eval-api-flash.json`），以后条件满足再补 |
+| 真实 API 评测 | 已获得（2026-12-23，`deepseek-flash`，2/2 样本 succeeded，外部 API 非本地零外联） |
+| 付费 API 成本 | 不适用：M1 不采购付费依赖、零项目付费支出；当前 API 费用由负责人承担，未在本项目记账 |

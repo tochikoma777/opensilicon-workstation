@@ -1,7 +1,7 @@
 # 贡献指南
 
 > **文件名**：CONTRIBUTING.md（固定，不带版本号）
-> **当前版本**：v0.11 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
+> **当前版本**：v0.12 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-23
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么参与、提交规范是什么
@@ -43,7 +43,8 @@ python -m ci.sbom                                                        # SBOM 
 python -m ci.run_e2e                                                     # Playwright E2E-1~10
 python -m ci.run_noise_calibration --workers 2 --threads 2               # B-1 11 变体真实标定
 python -m ci.run_noise_calibration --pdk ihp_sg13g2 --workers 2 --threads 2  # 阶段 6 IHP uart_apb 11 变体标定
-python -m ci.run_coverage --output evidence/stage6/coverage.json         # 业务 line/branch 覆盖率采集
+python -m ci.run_coverage --output evidence/stage6/coverage.json         # 业务 line/branch 覆盖率（仅工程观测）
+python -m ci.run_rtl_coverage --output evidence/stage7/rtl-coverage/uart_apb.json  # RTL 覆盖率（Verilator）+ FSM 监控
 python -m ci.run_spm_3pdk --threads 2                                    # M4 V9 spm×3PDK 自验
 python -m ci.run_spm_noise_calibration --workers 2 --threads 2           # M4 第二 demo T 标定
 python -m ci.run_m4_evidence                                             # M4 社区化证据汇总
@@ -58,8 +59,8 @@ python -m ci.run_m4_evidence                                             # M4 �
 - 任何「改善/退化」声明附相对实测噪声阈值 T 的位置；T 未标定禁展示「优于/劣于」。
 - `license-check` 白名单 + 每次 release 发布 SBOM；M 级依赖须满足「许可证白名单 + `docker compose up` 后无需手动构建 + CI 独立 smoke test」三条。
 - 沙箱与工具边界为安全基线，全部基线纳入 V6 自动化测试；密钥不进仓库 / 日志 / 报告。
-- M1 Agent 输出须通过 JSON Schema 校验、工具白名单/路径/命令/env 边界与四层上下文预算；LLM 不可用时降级人工模式，不假装通过；fixture provider 与 fixture NoiseProfile 必须显式标注边界，不把 fixture 数据当真实 LLM 或真实 T 标定。M2 OpenAI-compatible provider 密钥仅经环境变量读取，不写入仓库/日志/报告。
-- 发布达标：V1~V8 全绿 + 3 名外部试用者按文档独立完成 US-1，才允许打 v1.0。
+- M1 Agent 输出须通过 JSON Schema 校验、工具白名单/路径/命令/env 边界与四层上下文预算；LLM 不可用时降级人工模式，不假装通过；fixture provider 与 fixture NoiseProfile 必须显式标注边界，不把 fixture 数据当真实 LLM 或真实 T 标定。M2 OpenAI-compatible provider 密钥仅经环境变量读取，不写入仓库/日志/报告；阶段 7 起 `.env`（gitignore、600）由负责人填写并通过命令显式 source 注入（代码不读文件），Agent 不打印/不回显密钥值。
+- 发布达标：V1~V8 全绿即可由负责人决定打 v1.0；外部试用（≥3 人 US-1）按 D21 为补强非阻断项，保留真实记录。
 
 ## 提交规范
 
