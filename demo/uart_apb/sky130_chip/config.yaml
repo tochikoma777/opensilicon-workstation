@@ -1,0 +1,89 @@
+meta:
+  version: 3
+  flow: Chip
+  substituting_steps:
+    Checker.IllegalOverlap: null
+    # Heavy post-route checks skipped for runtime-bounded pad-ring evidence:
+    # filler/density and DRC/LVS are recorded as not executed (boundary), not as passed.
+    KLayout.Filler: null
+    KLayout.Density: null
+    Checker.KLayoutDensity: null
+    Magic.DRC: null
+    KLayout.DRC: null
+    Checker.MagicDRC: null
+    Checker.KLayoutDRC: null
+    Magic.SpiceExtraction: null
+    Netgen.LVS: null
+    Checker.LVS: null
+    Magic.StreamOut: null
+    KLayout.XOR: null
+    Checker.XOR: null
+    Checker.MaxSlewViolations: null
+    Checker.MaxCapViolations: null
+    OpenROAD.CheckAntennas*: null
+    KLayout.Antenna: null
+    Checker.KLayoutAntenna: null
+
+DESIGN_NAME: uart_top_chip
+VERILOG_FILES:
+  - dir::rtl/fifo.v
+  - dir::rtl/uart_tx.v
+  - dir::rtl/uart_rx.v
+  - dir::rtl/uart_top.v
+  - dir::rtl/uart_top_chip.v
+  - dir::pad_blackbox.v
+EXTRA_LEFS:
+  - dir::pad_sites.lef
+PRIMARY_GDSII_STREAMOUT_TOOL: klayout
+
+PAD_SOUTH: [clk_pad, rst_n_pad, psel_pad, penable_pad, pwrite_pad, paddr0_pad, paddr1_pad, paddr2_pad, paddr3_pad, paddr4_pad, paddr5_pad, pwdata0_pad, pwdata1_pad, pwdata2_pad, pwdata3_pad, pwdata4_pad, pwdata5_pad, pwdata6_pad, pwdata7_pad, pwdata8_pad, pwdata9_pad]
+PAD_EAST: [pwdata10_pad, pwdata11_pad, pwdata12_pad, pwdata13_pad, pwdata14_pad, pwdata15_pad, pwdata16_pad, pwdata17_pad, pwdata18_pad, pwdata19_pad, pwdata20_pad, pwdata21_pad, pwdata22_pad, pwdata23_pad, pwdata24_pad, pwdata25_pad, pwdata26_pad, pwdata27_pad, pwdata28_pad, pwdata29_pad, pwdata30_pad]
+PAD_NORTH: [pwdata31_pad, prdata0_pad, prdata1_pad, prdata2_pad, prdata3_pad, prdata4_pad, prdata5_pad, prdata6_pad, prdata7_pad, prdata8_pad, prdata9_pad, prdata10_pad, prdata11_pad, prdata12_pad, prdata13_pad, prdata14_pad, prdata15_pad, prdata16_pad, prdata17_pad, prdata18_pad, prdata19_pad]
+PAD_WEST: [prdata20_pad, prdata21_pad, prdata22_pad, prdata23_pad, prdata24_pad, prdata25_pad, prdata26_pad, prdata27_pad, prdata28_pad, prdata29_pad, prdata30_pad, prdata31_pad, pready_pad, pslverr_pad, rx_pad, tx_pad, vdd_pad, vss_pad, iovdd_pad, iovss_pad]
+
+PAD_SITE_NAME: ioSite
+PAD_CORNER_SITE_NAME: cornerSite
+PAD_CORNER: [sky130_ef_io__corner_pad]
+PAD_FILLERS: [sky130_ef_io__com_bus_slice_1um, sky130_ef_io__com_bus_slice_5um, sky130_ef_io__com_bus_slice_10um, sky130_ef_io__com_bus_slice_20um]
+PAD_EDGE_SPACING: 140
+PAD_BONDPAD_NAME: null
+PAD_LEFS: [/pdk/sky130A/libs.ref/sky130_fd_io/lef/sky130_ef_io.lef]
+PAD_GDS: [/pdk/sky130A/libs.ref/sky130_fd_io/gds/sky130_ef_io.gds, /pdk/sky130A/libs.ref/sky130_fd_io/gds/sky130_fd_io.gds]
+PAD_VERILOG_MODELS: [/pdk/sky130A/libs.ref/sky130_fd_io/verilog/sky130_ef_io.v]
+PAD_SPICE_MODELS: [/pdk/sky130A/libs.ref/sky130_fd_io/spice/sky130_fd_io.spice]
+PAD_CDLS: [/pdk/sky130A/libs.ref/sky130_fd_io/cdl/sky130_ef_io.cdl]
+PAD_PLACE_IO_TERMINALS: ["sky130_ef_io__gpiov2_pad/PAD"]
+
+PNR_SDC_FILE: dir::chip_top.sdc
+SIGNOFF_SDC_FILE: dir::chip_top.sdc
+FALLBACK_SDC: dir::chip_top.sdc
+
+VDD_NETS:
+  - VPWR
+GND_NETS:
+  - VGND
+
+CLOCK_PORT: clk_PAD
+CLOCK_NET: clk_pad/IN
+CLOCK_PERIOD: 20
+
+FP_SIZING: absolute
+DIE_AREA: [0, 0, 2600, 2608]
+CORE_AREA: [900, 900, 1700, 1700]
+PL_TARGET_DENSITY_PCT: 10
+GRT_ALLOW_CONGESTION: true
+PDN_CORE_RING: true
+PDN_CORE_RING_CONNECT_TO_PADS: false
+
+RUN_LINTER: true
+RUN_EQY: false
+RUN_VERILATOR: true
+ROUTING_CORES: 2
+RUN_ANTENNA_REPAIR: false
+IGNORE_DISCONNECTED_MODULES:
+  - sky130_fd_sc_hd__conb_1
+  - sky130_ef_io__gpiov2_pad
+  - sky130_ef_io__vccd_lvc_pad
+  - sky130_ef_io__vssd_lvc_pad
+  - sky130_ef_io__vddio_lvc_pad
+  - sky130_ef_io__vssio_lvc_pad

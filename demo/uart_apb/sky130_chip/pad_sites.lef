@@ -1,0 +1,15 @@
+VERSION 5.7 ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+
+SITE ioSite
+  CLASS PAD ;
+  SYMMETRY Y ;
+  SIZE 0.5 BY 197.965 ;
+END ioSite
+
+SITE cornerSite
+  CLASS PAD ;
+  SYMMETRY X Y R90 ;
+  SIZE 200.0 BY 204.0 ;
+END cornerSite

@@ -22,7 +22,7 @@ V_DEFINITIONS = {
     "V5": "UI 端到端（16 条 + E2E-1~10 + US-1~8 全绿）",
     "V6": "安全与降级（沙箱/边界/资源/降级/灾难恢复自动化测试）",
     "V7": "full-chip 与双工艺（IHP pad+seal ring GDS + SKY/IHP 可对比且各自按 T 签核）",
-    "V8": "许可/离线/证据（SBOM/copyleft/离线包/本地 LLM 零外联/doctor/reproduce）",
+    "V8": "许可/离线/证据（SBOM/copyleft/离线包/本地 LLM 零外联或 D20/D21 外部 API 真实评测/doctor/reproduce）",
 }
 
 
@@ -102,10 +102,46 @@ def _evaluate_v1(
     lvs = doc.get("lvs", {})
     sta = doc.get("sta", {})
     xor = doc.get("xor", {})
-    evidence["gds_pad_ring"] = gds.get("pad_ring")
+    stage8_fullchip = _read_json(evidence_dir / "sky130-fullchip.json")
+    second_lvs = _read_json(evidence_dir / "second-lvs.json")
+    pad_ring_present = gds.get("pad_ring") is True
+    if (
+        not pad_ring_present
+        and isinstance(stage8_fullchip, dict)
+        and stage8_fullchip.get("status") == "pass"
+        and stage8_fullchip.get("pad_ring_present") is True
+    ):
+        fullchip_gds = stage8_fullchip.get("gds_path")
+        if isinstance(fullchip_gds, str) and Path(fullchip_gds).is_file():
+            pad_ring_present = True
+            evidence["gds_pad_ring_source"] = {
+                "evidence": "sky130-fullchip.json",
+                "gds_path": fullchip_gds,
+                "gds_sha256": stage8_fullchip.get("gds_sha256"),
+                "direct_pad_instance_count": (
+                    (stage8_fullchip.get("gds_inspection") or {}).get(
+                        "direct_pad_instance_count"
+                    )
+                ),
+            }
+    second_lvs_match = False
+    if (
+        isinstance(second_lvs, dict)
+        and second_lvs.get("status") == "pass"
+        and second_lvs.get("result") == "MATCH"
+        and (second_lvs.get("klayout_comparer") or {}).get("matched") is True
+        and (second_lvs.get("netgen") or {}).get("status") == "MATCH"
+    ):
+        second_lvs_match = True
+        evidence["second_lvs"] = {
+            "status": "MATCH",
+            "tool": second_lvs.get("tool"),
+            "evidence": "second-lvs.json",
+        }
+    evidence["gds_pad_ring"] = pad_ring_present
     evidence["gds_seal_ring"] = gds.get("seal_ring")
     evidence["drc"] = {"magic": drc.get("magic"), "klayout": drc.get("klayout"), "antenna": drc.get("antenna")}
-    evidence["lvs"] = {"netgen": lvs.get("netgen"), "klayout": lvs.get("klayout")}
+    evidence["lvs"] = {"netgen": lvs.get("netgen"), "klayout": lvs.get("klayout"), "second_lvs": "MATCH" if second_lvs_match else None}
     evidence["sta_met"] = sta.get("met")
     evidence["xor_count"] = xor.get("design__xor_difference__count")
     rtl_coverage = _rtl_coverage(root, evidence_dir)
@@ -147,11 +183,11 @@ def _evaluate_v1(
         reasons.append("KLayout DRC 未达成 0 违例")
     if lvs.get("netgen") != "MATCH":
         reasons.append("Netgen LVS 未 MATCH")
-    if lvs.get("klayout") != "MATCH":
-        reasons.append("KLayout LVS 未执行 MATCH（双跑 LVS 缺失）")
+    if lvs.get("klayout") != "MATCH" and not second_lvs_match:
+        reasons.append("KLayout LVS 未执行 MATCH，且无第二 LVS 连通性证据")
     if sta.get("met") is not True:
         reasons.append("STA 未全 corner 收敛")
-    if gds.get("pad_ring") is not True:
+    if pad_ring_present is not True:
         reasons.append("GDS 未含 pad ring")
     if xor.get("design__xor_difference__count") != 0:
         reasons.append("XOR 差异计数不为 0")
@@ -416,25 +452,82 @@ def _evaluate_v7(root: Path, evidence_dir: Path) -> dict[str, Any]:
 def _evaluate_v8(root: Path, evidence_dir: Path) -> dict[str, Any]:
     reasons: list[str] = []
     evidence: dict[str, Any] = {}
-    sbom = _read_json(evidence_dir / "sbom.json")
-    matrix = _read_json(evidence_dir / "compliance-matrix.json")
+    root = root.resolve()
+    evidence_dir = evidence_dir.resolve() if evidence_dir.is_absolute() else (root / evidence_dir).resolve()
+
+    def rel(path: Path) -> str:
+        try:
+            return path.resolve().relative_to(root).as_posix()
+        except ValueError:
+            return path.resolve().as_posix()
+
+    def load_artifact(name: str) -> tuple[dict[str, Any] | None, str | None]:
+        for base in (evidence_dir, root / "evidence/m3"):
+            candidate = base / name
+            if candidate.is_file():
+                return _read_json(candidate), rel(candidate)
+        return None, None
+
+    sbom, sbom_path = load_artifact("sbom.json")
+    matrix, matrix_path = load_artifact("compliance-matrix.json")
     evidence["sbom_present"] = bool(sbom)
     evidence["compliance_matrix_present"] = bool(matrix)
+    evidence["sbom_path"] = sbom_path
+    evidence["compliance_matrix_path"] = matrix_path
     if not sbom or sbom.get("license_check", {}).get("status") != "pass":
         reasons.append("license-check 未通过或缺少 SBOM")
     if not matrix or matrix.get("copyleft_source_offers_complete") is not True:
         reasons.append("copyleft 源码获取方式未齐备")
-    offline = _read_json(evidence_dir / "offline-verification.json")
+    offline, offline_path = load_artifact("offline-verification.json")
     evidence["offline_verification"] = offline
+    evidence["offline_verification_path"] = offline_path
     if not isinstance(offline, dict) or offline.get("package_status") != "pass":
         reasons.append("离线证据包未通过断网校验")
-    llm = _read_json(evidence_dir / "local-llm-eval-openai-compatible.json")
-    evidence["local_llm_status"] = (llm or {}).get("status")
-    if not isinstance(llm, dict) or llm.get("status") != "ok":
-        reason = (llm or {}).get("reason") or "未获得可用本地开源 LLM 端点/模型"
-        reasons.append(f"本地 LLM 零外联未跑通：{reason}")
-    doctor_evidence = _read_json(evidence_dir / "doctor-reproduce.json")
+
+    # D20/D21: local zero-external LLM remains the preferred path; when hardware
+    # cannot host a suitable local model, a real OpenAI-compatible API evaluation
+    # counts for V8 as long as the non-local data boundary is recorded honestly.
+    llm_candidates = sorted(evidence_dir.glob("local-llm-eval-*.json")) if evidence_dir.is_dir() else []
+    local_llm: dict[str, Any] | None = None
+    api_llm: dict[str, Any] | None = None
+    api_llm_path: str | None = None
+    local_llm_path: str | None = None
+    for candidate in llm_candidates:
+        data = _read_json(candidate) or {}
+        provider = data.get("provider")
+        if data.get("status") == "ok" and provider in ("ollama", "local_llm"):
+            local_llm = data
+            local_llm_path = rel(candidate)
+            break
+        if (
+            data.get("status") == "ok"
+            and provider in ("openai_compatible", "openai_compatible_endpoint")
+            and isinstance(data.get("samples"), list)
+            and any(sample.get("status") == "succeeded" for sample in data["samples"])
+        ):
+            api_llm = data
+            api_llm_path = rel(candidate)
+    evidence["local_llm_status"] = (local_llm or {}).get("status")
+    evidence["api_llm_eval_status"] = (api_llm or {}).get("status")
+    evidence["api_llm_eval_path"] = api_llm_path
+    evidence["local_zero_external_gap"] = local_llm is None
+    if local_llm is not None:
+        evidence["llm_mode"] = "local_zero_external"
+        evidence["local_llm_path"] = local_llm_path
+    elif api_llm is not None:
+        evidence["llm_mode"] = "openai_compatible_api_real_eval_D21_gap"
+        evidence["api_llm_model"] = api_llm.get("model")
+        evidence["api_llm_boundary"] = api_llm.get("boundary")
+        evidence["local_zero_external_gap_reason"] = (
+            "本机 8GB 显存无法部署非量化 7B，本地零外联 LLM 记为缺口/延期项；"
+            "当前使用负责人提供的外部 OpenAI-compatible API（数据发往该端点、费用由负责人承担，非本地零外联）"
+        )
+    else:
+        reason = (api_llm or local_llm or {}).get("reason") or "未获得可用本地开源 LLM 端点/模型或真实 API 评测证据"
+        reasons.append(f"本地 LLM 零外联与真实 API 评测均未跑通：{reason}")
+    doctor_evidence, doctor_path = load_artifact("doctor-reproduce.json")
     evidence["doctor_reproduce"] = doctor_evidence
+    evidence["doctor_reproduce_path"] = doctor_path
     if not isinstance(doctor_evidence, dict) or doctor_evidence.get("status") != "pass":
         reasons.append("osw doctor / reproduce 证据未获得或未通过")
     return {

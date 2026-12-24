@@ -280,13 +280,20 @@ def run_rtl_coverage(
     workspace: Path | str | None = None,
     output: Path | str = DEFAULT_OUTPUT,
     threshold: float = DEFAULT_THRESHOLD,
+    rtl_dir: Path | str | None = None,
+    testbench: Path | str | None = None,
 ) -> dict[str, Any]:
     demo = ROOT / "demo" / design
-    design_rtl = demo / "rtl"
-    testbench = demo / "tb" / f"tb_{design.split('_')[0]}.v"
-    if not testbench.is_file():
+    design_rtl = Path(rtl_dir) if rtl_dir is not None else demo / "rtl"
+    tb_path = (
+        Path(testbench)
+        if testbench is not None
+        else demo / "tb" / f"tb_{design.split('_')[0]}.v"
+    )
+    if not tb_path.is_file():
         # Known demo naming convention: uart_apb -> tb_uart.v
-        testbench = demo / "tb" / "tb_uart.v"
+        tb_path = demo / "tb" / "tb_uart.v"
+    testbench = tb_path
     fsm_spec_path = demo / "rtl_coverage_fsm.json"
     fsm_spec = (
         json.loads(fsm_spec_path.read_text(encoding="utf-8"))
