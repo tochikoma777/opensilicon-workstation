@@ -3,12 +3,15 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.30 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-25
+> **当前版本**：v0.32 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-25
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
 
-> **新会话开工**：先读 `docs/状态.md`，用 `/start` 恢复、`/end` 收尾；无当前阶段任务卡或负责人授权不得自行进入下一阶段（阶段 9 已收尾，阶段 10「L-7 全芯片签核收口与 v1.0 发布评估」待执行），不得提前打 `v1.0.0`（D22：门槛为 UI 优化达验收标准 + 全芯片签核真实结果或负责人书面接受边界）。
+> **新会话开工**：先读 `docs/状态.md`，用 `/start` 恢复、`/end` 收尾；无当前阶段任务卡或负责人授权不得自行进入下一阶段（阶段 10 已由负责人 `/end` 收尾，阶段 11「v1.0.0 发布与结项收尾」待执行），不得提前打 `v1.0.0`（D25 已书面接受 full-chip 边界、D22 发布门槛满足，但 `v1.0.0` tag 仍由负责人明确决定；不宣称签核通过）。
+
+> **五分钟上手**：`docs/状态.md` §2（现在到哪、下一步）→ `docs/设计方案.md` §2/§3（L0~L5 架构与三契约）→ `docs/执行手册.md` §4/§5（红线与收尾）→ 本文 §0（常用命令）、§4（模块地图与「改哪跑什么」）、§8（易错点）。
+> **语言约定**：`docs/`、`README.md`、`CONTRIBUTING.md` 的中文正文为权威；`README.en.md` / `CONTRIBUTING.en.md` 仅为翻译版，不产生新结论。
 
 ## 0. 常用命令
 
@@ -74,8 +77,7 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 
 ## 1. 这个仓库是什么
 
-- 当前最新代码里程碑 tag 为 `v0.5.0-m4`；阶段 6/7/8/9 已完成并由负责人 `/end` 收尾（无阶段 tag，阶段 9 代码提交 `ba590a7fbcc29c88b6d60996097021cbde298c6c`）；阶段 10 任务卡 `docs/任务卡/任务卡-阶段10-L-7全芯片签核收口与v1.0发布评估.md` 待执行（先等负责人对 L-7 裁决：书面接受边界 / 授权更长受控预算与修复 / 保持阻塞；`v1.0.0` 未打）；Agent 不得自行进入结项/下一阶段、不得提前打 `v1.0.0`。
-- 阶段历史、验收报告与证据索引见 `docs/状态.md` §2/§7/§8、`docs/记录/验收报告/README.md`、`evidence/stage8/` 与 `evidence/stage9/`（阶段 9 UI 证据 `evidence/stage9/{e2e-report,ui-audit,ui-browser-metrics,v-checks}.json`，V1~V8 8/8；full-chip 前提验证 `evidence/stage9/fullchip-premise.json` 边界如实登记；L-7 按 D23 保持阻塞）。
+- 当前进度与里程碑以 `docs/状态.md` §2 为准（最新代码里程碑 tag `v0.5.0-m4`，无阶段 tag；阶段 10 已由负责人 `/end` 收尾，阶段 11 待执行，`v1.0.0` 未打）。阶段历史、验收报告与证据索引见 `docs/状态.md`、`docs/记录/验收报告/README.md`、`evidence/`，不再在此重复。
 - 各阶段实现与测试职责见 §4.1 / §4.2；`.env` 与密钥纪律见 §4.3。
 
 OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源 LLM 的人机协同数字芯片开发工作站；输入功能需求，产出开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的完整 GDSII；全流程状态、日志、审查、迭代、证据与交互在 Web UI 完成。
@@ -208,6 +210,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 - PDK 根目录解析顺序：`--pdk-root` → 环境变量 `OSW_PDK_ROOT` → 当前目录 `pdk/`。
 - 项目根 `原始需求-版本1.md`、`原始需求-版本2.md`、`从0到1开发流程与规范.md` 为只读本地输入，不入库。
 - API 凭据：本地 `.env`（`.gitignore` 忽略、权限 600）由负责人填写 `OSW_LLM_API_KEY`/`OSW_LLM_BASE_URL`/可选 `OSW_LLM_MODEL`；Agent 不写入、不打印、不回显值；代码不读 `.env`，命令需显式 `set -a; source .env; set +a` 注入环境；密钥不进报告/日志/仓库。真实 LLM 评测用 `.venv/bin/python -m ci.evaluate_local_llm --provider openai_compatible --output evidence/stage7/local-llm-eval-api.json`（默认读 `OSW_LLM_API_KEY`/`OSW_LLM_BASE_URL`/`OSW_LLM_MODEL`）。
+- Playwright E2E 依赖 `web/frontend/node_modules` 的 `@playwright/test` 与 Chromium 浏览器；未安装依赖/浏览器时 `ci.run_e2e` 必须如实记 `not_obtained` 并附原因，不得伪造 E2E 结果或浏览器指标。
 
 ## 5. 每阶段收尾
 
@@ -237,6 +240,16 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 ## 7. 空态登记
 
-- `—` 空态清单以 `docs/状态.md` §7 为准；当前主要缺口：IHP×spm T 未标定、成本账单、V10 外部贡献者/试用者记录、GF180MCU PDK、full-chip DRC/LVS/天线/密度签核（L-7 按 D23 保持阻塞，阶段 10 待负责人裁决；`v1.0.0` 未打，D22 门槛）。
+- `—` 空态清单以 `docs/状态.md` §7 为准；当前主要缺口：IHP×spm T 未标定、成本账单、V10 外部贡献者/试用者记录、GF180MCU PDK、full-chip DRC/LVS/天线/密度签核（D25 负责人书面接受边界，D22 门槛满足；签核未通过事实保留；`v1.0.0` 未打，tag 待负责人明确决定）。
 - 当前测试基线 261 passed（核对日 2026-12-25）；各测试文件职责见 §4.2；PR/每日 CI 说明见 §0 注。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。
+
+## 8. 易错点（不要做）
+
+- 常用命令在 `CODEBUDDY.md` / `README.md` / `CONTRIBUTING.md` 三处必须逐字一致（`tests/test_stage_review_gate.py` 校验）；改命令表时同步三处，不得只改一处。
+- 改 `CODEBUDDY.md` 须保留文档头八要素并同步 `docs/文档维护日志.md` 的版本/日期/tag（`tests/test_doc_headers.py` 校验）；`/end` 统一刷新版本，禁止与维护日志脱节。
+- `docs/参考/经验库/` 按章节查、禁止全读；项目根 `原始需求-版本1.md` / `原始需求-版本2.md` / `从0到1开发流程与规范.md` 为只读本地输入，不入库；版本冲突以版本2为准（D13）。
+- 不写入、不打印、不回显 `.env` 值；代码不读 `.env`，使用真实 API 必须显式 `set -a; source .env; set +a`。
+- 阶段护栏：阶段 10 已由负责人 `/end` 收尾（D24 复测、D25 书面接受边界，D22 门槛满足但 `v1.0.0` 未打）；阶段 11 待负责人对 `v1.0.0` 发布/结项裁决后执行；无授权不得打 tag 或进入结项（D22/D25）。
+- 不执行 `git clean -fd`；删除先确认；不清理、不提交 `tmp/`；`runs/`、`evidence/`、`pdk/`、`.venv/`、`web/frontend/dist/` 等本地产物勿提交。
+- 前端没有独立 lint 脚本；`npm --prefix web/frontend run build` 已包含 `tsc --noEmit` 类型检查。
