@@ -1,7 +1,7 @@
 # OpenSilicon Workstation（OSW）
 
 > **文件名**：README.md（固定，不带版本号）
-> **当前版本**：v0.14 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-24
+> **当前版本**：v0.15 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-25
 > **维护方**：Agent · **上游文档**：`docs/设计方案.md` · `docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么安装、怎么跑、怎么贡献
@@ -19,11 +19,11 @@
 
 ## 五分钟上手
 
-> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）、阶段 2 = M1 规格与生成（tag `v0.2.0-m1`）、阶段 3 = M2 物理段闭环（tag `v0.3.0-m2`）、阶段 4 = M3 硬化与发布（tag `v0.4.0-m3`，V1~V8 5/8 如实未全绿）、阶段 5 = M4 社区化（tag `v0.5.0-m4`，V9 两 PDK 真实 pass、GF180MCU 未获得 + 原因，V10 外部贡献者 not_obtained + 原因，未打 `v1.0.0`）、阶段 6（无 tag，V7 IHP NoiseProfile pass、V1/V8 未通过）、阶段 7（无 tag，RTL 覆盖率采集已实测、真实 API 评测 `deepseek-flash` 2/2 succeeded，外部试用按 D21 补强非阻断）与阶段 8（无 tag，代码提交 `627429f932ec6be49d1b8b3e974e449117b8b078`；Sky130A pad ring GDS + 第二 LVS MATCH + 真实 API 全流程跑通，`V1~V8` 8/8 pass；但 fullchip 签核项跳过与 UI 优化后置按 D22 转入阶段 9）。阶段 9 任务卡 `docs/任务卡/任务卡-阶段9-UI优化与全芯片签核收口.md` 待执行（D22：`v1.0.0` 门槛为 UI 优化达验收标准 + 全芯片签核真实结果或负责人书面接受边界，先做 full-chip 未覆盖签核项前提验证；`v1.0.0` 未打）。M3 含 IHP SG13G2 full-chip GDS（pad ring + seal ring）、双 PDK 可比较契约、SBOM/合规矩阵、compose up 实测、离线证据包、Evidence/Traceability 屏、KLayout 真实瓦片、Playwright E2E-1~10 10/10、Sky130A 11 变体真实 T 标定与 V1~V8 验收脚本。以下命令在项目根目录执行，推荐先激活 `.venv`：
+> 项目已完成阶段 1 = M0 地基（tag `v0.1.0-m0`）、阶段 2 = M1 规格与生成（tag `v0.2.0-m1`）、阶段 3 = M2 物理段闭环（tag `v0.3.0-m2`）、阶段 4 = M3 硬化与发布（tag `v0.4.0-m3`，V1~V8 5/8 如实未全绿）、阶段 5 = M4 社区化（tag `v0.5.0-m4`，V9 两 PDK 真实 pass、GF180MCU 未获得 + 原因，V10 外部贡献者 not_obtained + 原因，未打 `v1.0.0`）、阶段 6（无 tag，V7 IHP NoiseProfile pass、V1/V8 未通过）、阶段 7（无 tag，RTL 覆盖率采集已实测、真实 API 评测 `deepseek-flash` 2/2 succeeded，外部试用按 D21 补强非阻断）阶段 8（无 tag，代码提交 `627429f932ec6be49d1b8b3e974e449117b8b078`；Sky130A pad ring GDS + 第二 LVS MATCH + 真实 API 全流程跑通，`V1~V8` 8/8 pass）与阶段 9（无 tag，代码提交 `ba590a7fbcc29c88b6d60996097021cbde298c6c`；UI Run 创建/启动/审批/执行触发 API 与真实 US-1 E2E、V5 通过、`V1~V8` 8/8；full-chip 前提验证边界落盘，L-7 按 D23 保持阻塞）。阶段 10 任务卡 `docs/任务卡/任务卡-阶段10-L-7全芯片签核收口与v1.0发布评估.md` 待执行（先等负责人 L-7 裁决；D22：`v1.0.0` 门槛为 UI 优化达验收标准 + 全芯片签核真实结果或负责人书面接受边界，`v1.0.0` 未打）。M3 含 IHP SG13G2 full-chip GDS（pad ring + seal ring）、双 PDK 可比较契约、SBOM/合规矩阵、compose up 实测、离线证据包、Evidence/Traceability 屏、KLayout 真实瓦片、Playwright E2E-1~10 10/10、Sky130A 11 变体真实 T 标定与 V1~V8 验收脚本。以下命令在项目根目录执行，推荐先激活 `.venv`：
 
 ```bash
 python -m pip install --constraint requirements.lock.txt -e '.[test]'   # 锁定依赖
-python -m pytest tests/ -q                                              # 全部测试（当前 258 passed）
+python -m pytest tests/ -q                                              # 全部测试（当前 261 passed）
 python tests/smoke_bootstrap.py                                         # 启动包冒烟
 python -m ci.license_check --json                                       # 许可证/版本锁检查
 python -m ci.fetch_pdk --pdk-root pdk                                   # 拉取并校验 Sky130A
@@ -38,7 +38,8 @@ python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://1
 python -m ci.calibrate_noise --design uart_apb --pdk sky130a --profile-output evidence/m2/noise-profile.json <runs...>
 python -m ci.run_m3_evidence                                            # M3 真实运行证据（SBOM/离线包/Evidence/UI audit/V1~V8）
 python -m ci.sbom                                                       # SBOM 与合规矩阵
-python -m ci.run_e2e                                                    # Playwright E2E-1~10（需锁定依赖与浏览器）
+python -m ci.run_e2e                                                    # Playwright E2E-1~10 + E2E-US1（需锁定依赖与浏览器）
+python -m ci.run_fullchip_premise --timeout 60                          # 阶段 9 full-chip 前提验证（有边界/止损）
 python -m ci.run_noise_calibration --workers 2 --threads 2              # B-1 真实 11 等价变体噪声标定
 python -m ci.run_noise_calibration --pdk ihp_sg13g2 --workers 2 --threads 2  # 阶段 6 IHP uart_apb 11 变体噪声标定
 python -m ci.run_coverage --output evidence/stage6/coverage.json        # 业务 line/branch 覆盖率（工程观测，不作 V1 依据）

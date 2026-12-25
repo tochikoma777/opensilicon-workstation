@@ -1,7 +1,7 @@
 # 贡献指南
 
 > **文件名**：CONTRIBUTING.md（固定，不带版本号）
-> **当前版本**：v0.13 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-24
+> **当前版本**：v0.14 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-25
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：人怎么参与、提交规范是什么
@@ -40,7 +40,8 @@ python -m ci.run_m2_evidence                                              # M2 �
 python -m ci.evaluate_local_llm --provider openai_compatible --base-url http://127.0.0.1:8000/v1 --output evidence/m2/local-llm-eval-openai-compatible.json
 python -m ci.run_m3_evidence                                              # M3 证据（SBOM/离线包/Evidence/UI audit/V1~V8）
 python -m ci.sbom                                                        # SBOM 与合规矩阵
-python -m ci.run_e2e                                                     # Playwright E2E-1~10
+python -m ci.run_e2e                                                     # Playwright E2E-1~10 + E2E-US1
+python -m ci.run_fullchip_premise --timeout 60                           # 阶段 9 full-chip 前提验证（有边界/止损）
 python -m ci.run_noise_calibration --workers 2 --threads 2               # B-1 11 变体真实标定
 python -m ci.run_noise_calibration --pdk ihp_sg13g2 --workers 2 --threads 2  # 阶段 6 IHP uart_apb 11 变体标定
 python -m ci.run_coverage --output evidence/stage6/coverage.json         # 业务 line/branch 覆盖率（仅工程观测）
@@ -53,7 +54,7 @@ python -m ci.run_spm_noise_calibration --workers 2 --threads 2           # M4 �
 python -m ci.run_m4_evidence                                             # M4 社区化证据汇总
 ```
 
-真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`；阶段 2 M1 已完成（tag `v0.2.0-m1`），证据见 `evidence/m1/` 与 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`；阶段 3 M2 已完成（tag `v0.3.0-m2`），证据见 `evidence/m2/` 与 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`；阶段 4 M3 已完成（tag `v0.4.0-m3`，待负责人验收；V1~V8 5/8），证据见 `evidence/m3/` 与 `docs/记录/验收报告/阶段4-v0.4.0-m3-2026-12-22.md`；阶段 5 M4 已完成（tag `v0.5.0-m4`，待负责人验收；V9 两 PDK pass/GF180 未获得，V10 外部贡献者未获得 + 原因），证据见 `evidence/m4/` 与 `docs/记录/验收报告/阶段5-v0.5.0-m4-2026-12-22.md`；阶段 8 已完成并由负责人 `/end` 收尾（无阶段 tag，代码提交 `627429f932ec6be49d1b8b3e974e449117b8b078`；V1~V8 8/8 pass、pad ring/第二 LVS/真实 API 全流程证据见 `evidence/stage8/`，fullchip 跳过项与 UI 优化转阶段 9）。
+真实实验（真实运行证据）：阶段 1 M0 已完成（tag `v0.1.0-m0`），证据见 `evidence/` 与 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md`；阶段 2 M1 已完成（tag `v0.2.0-m1`），证据见 `evidence/m1/` 与 `docs/记录/验收报告/阶段2-v0.2.0-m1-2026-12-20.md`；阶段 3 M2 已完成（tag `v0.3.0-m2`），证据见 `evidence/m2/` 与 `docs/记录/验收报告/阶段3-v0.3.0-m2-2026-12-21.md`；阶段 4 M3 已完成（tag `v0.4.0-m3`，待负责人验收；V1~V8 5/8），证据见 `evidence/m3/` 与 `docs/记录/验收报告/阶段4-v0.4.0-m3-2026-12-22.md`；阶段 5 M4 已完成（tag `v0.5.0-m4`，待负责人验收；V9 两 PDK pass/GF180 未获得，V10 外部贡献者未获得 + 原因），证据见 `evidence/m4/` 与 `docs/记录/验收报告/阶段5-v0.5.0-m4-2026-12-22.md`；阶段 8 已完成并由负责人 `/end` 收尾（无阶段 tag，代码提交 `627429f932ec6be49d1b8b3e974e449117b8b078`；V1~V8 8/8 pass、pad ring/第二 LVS/真实 API 全流程证据见 `evidence/stage8/`）；阶段 9 已完成并由负责人 `/end` 收尾（无阶段 tag，代码提交 `ba590a7fbcc29c88b6d60996097021cbde298c6c`；UI/US-1 真实路径与 V5 通过、证据见 `evidence/stage9/`，full-chip 前提验证边界落盘、L-7 按 D23 保持阻塞，`v1.0.0` 未打）。
 
 ## 门禁
 
