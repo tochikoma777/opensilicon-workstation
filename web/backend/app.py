@@ -23,6 +23,13 @@ from web.backend.evidence import (
     export_evidence_package,
     traceability_projection,
 )
+from web.backend.execution import (
+    create_ui_run,
+    execute_ui_stage,
+    list_ui_runs,
+    open_ui_gate,
+    start_ui_run,
+)
 from web.backend.layout import layout_projection
 from web.backend.layout_tiles import TileUnavailable, tile_for_run
 from web.backend.projection import (
@@ -43,11 +50,17 @@ def create_app(
     db_path: Path | str = "runs/events.sqlite3",
     evidence_dir: Path | str = "evidence/exports",
     tile_renderer: Any = None,
+    workspace_dir: Path | str | None = None,
 ) -> FastAPI:
     app = FastAPI(title="OpenSilicon Workstation", version="0.4.0-m3")
     app.state.db_path = str(db_path)
     app.state.evidence_dir = str(evidence_dir)
     app.state.tile_renderer = tile_renderer
+    app.state.workspace_dir = str(
+        workspace_dir
+        if workspace_dir is not None
+        else Path(db_path).parent / "ui-runs"
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -79,6 +92,67 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/v1/runs")
+    def get_runs() -> dict[str, Any]:
+        return {"runs": list_ui_runs(db_path=app.state.db_path)}
+
+    @app.post("/api/v1/runs")
+    def post_run(
+        payload: dict[str, Any],
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        return create_ui_run(
+            payload,
+            db_path=app.state.db_path,
+            workspace_root=app.state.workspace_dir,
+            idempotency_key=idempotency_key,
+        )
+
+    @app.post("/api/v1/runs/{run_id}/start")
+    def post_start_run(
+        run_id: str,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        with require_store():
+            pass
+        return start_ui_run(
+            run_id,
+            db_path=app.state.db_path,
+            idempotency_key=idempotency_key,
+        )
+
+    @app.post("/api/v1/runs/{run_id}/gates/{gate_id}/open")
+    def post_open_gate(
+        run_id: str,
+        gate_id: str,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        with require_store():
+            pass
+        return open_ui_gate(
+            run_id,
+            gate_id,
+            db_path=app.state.db_path,
+            idempotency_key=idempotency_key,
+        )
+
+    @app.post("/api/v1/runs/{run_id}/stages/{node_id}/execute")
+    def post_execute_stage(
+        run_id: str,
+        node_id: str,
+        payload: dict[str, Any] | None = None,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> dict[str, Any]:
+        with require_store():
+            pass
+        return execute_ui_stage(
+            run_id,
+            node_id,
+            db_path=app.state.db_path,
+            payload=payload,
+            idempotency_key=idempotency_key,
+        )
 
     @app.get("/api/v1/runs/{run_id}/flow")
     def get_flow(run_id: str) -> dict[str, Any]:

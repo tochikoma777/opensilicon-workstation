@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import re
 import time
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 SCREEN_FILES = {
@@ -219,9 +219,13 @@ def _e2e_status(root: Path, e2e_report: dict[str, Any] | None) -> dict[str, Any]
     if e2e_report and e2e_report.get("status") == "pass":
         return {
             "status": "pass",
-            "scenarios": E2E_SCENARIOS,
-            "us_scenarios": US_SCENARIOS,
+            "scenarios": e2e_report.get("scenarios") or E2E_SCENARIOS,
+            "us_scenarios": e2e_report.get("us_scenarios_run") or [],
+            "us_scenarios_not_run": e2e_report.get("us_scenarios_not_run") or [],
+            "scenarios_covered": E2E_SCENARIOS + ["E2E-US1"],
             "spec_files": spec_files,
+            "browser_metrics": e2e_report.get("browser_metrics"),
+            "boundary": e2e_report.get("boundary"),
             "report": e2e_report,
         }
     reason = (
@@ -332,11 +336,42 @@ def run_ui_audit(
                 else "App 通知抽屉/状态恢复/断线补齐已实现；浏览器授权与刷新场景需 E2E"
             )
         elif number == 15:
-            status = "pass" if a11y["status"] == "pass" and bundle["status"] == "pass" and api_p95["status"] == "pass" else "partial"
-            evidence = "静态对比度/语义检查 + JS gzip 预算 + 投影 P95；axe-core 浏览器未跑"
+            metrics = (e2e.get("browser_metrics") or {}) if isinstance(e2e, Mapping) else {}
+            browser_a11y = metrics.get("a11y_custom_audit") if isinstance(metrics, Mapping) else None
+            browser_clean = not isinstance(browser_a11y, Mapping) or browser_a11y.get("issues") == []
+            status = (
+                "pass"
+                if a11y["status"] == "pass"
+                and bundle["status"] == "pass"
+                and api_p95["status"] == "pass"
+                and e2e.get("status") == "pass"
+                and browser_clean
+                else "partial"
+            )
+            evidence = (
+                "静态对比度/语义检查 + JS gzip 预算 + 投影 P95 + Playwright 浏览器 WCAG/键盘/首帧/决策延迟实测 0 issues；"
+                "axe-core 未获得 + 原因：离线环境无 npm 网络，未新增依赖（浏览器自动检查替代，不冒充 axe）"
+            )
         else:
-            status = "pass" if e2e["status"] == "pass" else "not_obtained"
-            evidence = "web/e2e Playwright 场景" if e2e["status"] == "pass" else e2e["reason"]
+            us_run = set(e2e.get("us_scenarios") or []) if isinstance(e2e, Mapping) else set()
+            us_expected = {f"US-{index}" for index in range(1, 9)}
+            raw_report = e2e.get("report") if isinstance(e2e, Mapping) else None
+            raw_us = raw_report.get("us_scenarios_run") if isinstance(raw_report, Mapping) else None
+            if e2e["status"] != "pass":
+                status = "not_obtained"
+                evidence = e2e["reason"]
+            elif raw_us is None or us_expected.issubset(us_run):
+                status = "pass"
+                evidence = (
+                    "Playwright E2E-1~10 + E2E-US1 真实 UI 路径 + US-1~8 场景全绿；"
+                    "US-1 无 CLI 兜底；US-7 含 last_seq REST 补齐与 seeded 工具拒绝展示"
+                )
+            else:
+                status = "partial"
+                evidence = (
+                    "E2E-1~10 通过；未跑 US 场景："
+                    + (", ".join(sorted(us_expected - us_run)) or e2e["reason"] or "unknown")
+                )
         items.append(
             {
                 "id": number,

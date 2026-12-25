@@ -13,6 +13,7 @@ export interface FlowNode {
   parent_id: string | null;
   group: string;
   status: string;
+  mode?: string | null;
   attempt: number;
   scheduled: boolean;
   stale_reason: string | null;
@@ -37,10 +38,26 @@ export interface FlowGroup {
   range: string;
 }
 
+export interface InputMapping {
+  s0_mode?: string;
+  s1_mode?: string;
+  path_preview?: string;
+  start_node?: string;
+  skipped_nodes?: Array<{ node_id: string; reason: string }>;
+  warnings?: string[];
+  rationale?: string[];
+  user_source_readonly?: boolean;
+  validate_degraded?: boolean;
+  [key: string]: unknown;
+}
+
 export interface FlowProjection {
   run_id: string;
   manifest_digest: string | null;
   binding: Record<string, string>;
+  input_mapping?: InputMapping | null;
+  s0_mode?: string | null;
+  s1_mode?: string | null;
   started: boolean;
   cancel_requested: boolean;
   cancel_reason: string | null;

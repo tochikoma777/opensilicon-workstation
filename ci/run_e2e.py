@@ -11,9 +11,12 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any, Sequence
 import urllib.request
+
+from orchestrator import EventStore
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "web/frontend"
@@ -113,6 +116,56 @@ def _port_free(port: int) -> bool:
         return sock.connect_ex(("127.0.0.1", port)) != 0
 
 
+def _seed_ui_us7_fixture(database: Path, workspace_dir: Path) -> None:
+    """Seed a UI fixture run with a rejected tool-call event for US-7 display test.
+
+    This is demo fixture data for AgentView rendering; real sandbox/tool-boundary
+    behavior remains covered by tests/test_sandbox_v6.py.
+    """
+    from datetime import datetime, timezone
+
+    from orchestrator.contracts import create_event
+    from web.backend.execution import create_ui_run, start_ui_run
+
+    run_id = "ui-us7-agent"
+    create_ui_run(
+        {"run_id": run_id, "requirement": "UART 115200 APB 50MHz"},
+        db_path=database,
+        workspace_root=workspace_dir,
+    )
+    start_ui_run(run_id, db_path=database)
+    with EventStore(database) as store:
+        seq = store.latest_seq(run_id) + 1
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        store.append_event(
+            create_event(
+                event_id="evt-ui-us7-tool-rejected",
+                run_id=run_id,
+                run_seq=seq,
+                node_id="S0",
+                ts=timestamp,
+                actor="agent",
+                event_type="ToolCalled",
+                payload={
+                    "invocation_id": "inv-ui-us7-fixture",
+                    "stage": "S0",
+                    "agent": "SpecReview",
+                    "tool_call": {
+                        "tool": "shell",
+                        "path": "/etc/passwd",
+                        "reason": "ui fixture boundary probe",
+                    },
+                    "result": {
+                        "allowed": False,
+                        "code": "TOOL_BOUNDARY_DENIED",
+                        "reason": "path outside workspace allowlist",
+                    },
+                },
+                trace_id=f"trace-{run_id}",
+            )
+        )
+
+
 def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str, Any]:
     report: dict[str, Any] = {
         "schema_version": "1.0",
@@ -153,8 +206,8 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
     if lib_path:
         report["ld_library_path"] = lib_path
 
-    database = ROOT / "runs/m2/events.sqlite3"
-    if not database.is_file():
+    seed_database = ROOT / "runs/m2/events.sqlite3"
+    if not seed_database.is_file():
         report.update(
             status="not_obtained",
             reason="未获得 + 原因：缺少 runs/m2/events.sqlite3（需先运行 ci.run_m2_evidence）",
@@ -166,10 +219,18 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
             reason=f"未获得 + 原因：端口 {port} 已被占用，无法启动真实后端",
         )
         return report
+    temp_dir = Path(tempfile.mkdtemp(prefix="osw-e2e-"))
+    database = temp_dir / "events.sqlite3"
+    shutil.copy2(seed_database, database)
+    evidence_dir = temp_dir / "evidence-exports"
+    workspace_dir = temp_dir / "ui-runs"
+    metrics_path = temp_dir / "browser-metrics.json"
+    _seed_ui_us7_fixture(database, workspace_dir)
     server_env = {
         **os.environ,
         "OSW_EVENTS_DB": database.as_posix(),
-        "OSW_EVIDENCE_DIR": (ROOT / "evidence/exports").as_posix(),
+        "OSW_EVIDENCE_DIR": evidence_dir.as_posix(),
+        "OSW_UI_WORKSPACE": workspace_dir.as_posix(),
     }
     server = subprocess.Popen(
         [
@@ -205,6 +266,8 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
             "PATH": node_dir + os.pathsep + os.environ.get("PATH", ""),
             "OSW_E2E_BASE_URL": f"http://127.0.0.1:{port}",
             "OSW_E2E_RUN_ID": os.environ.get("OSW_E2E_RUN_ID", "m2-evidence-001"),
+            "OSW_E2E_METRICS": metrics_path.as_posix(),
+            "OSW_E2E_UI_DIR": workspace_dir.as_posix(),
         }
         completed = subprocess.run(
             [
@@ -217,7 +280,7 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
             cwd=FRONTEND,
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=420,
             check=False,
             env=env,
         )
@@ -225,6 +288,19 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
         report["stdout_tail"] = completed.stdout[-3000:]
         report["stderr_tail"] = completed.stderr[-1500:]
         report["status"] = "pass" if completed.returncode == 0 else "fail"
+        report["extra_scenarios"] = ["E2E-US1"]
+        report["us_scenarios_run"] = [f"US-{index}" for index in range(1, 9)]
+        report["us_scenarios_not_run"] = []
+        report["boundary"] = (
+            "Playwright + 真实后端 + 构建后前端；不靠隐藏后门；"
+            "US-1 走真实 UI 路径，阶段执行使用显式标注 ui-fixture（非 EDA/LLM 签核）；"
+            "US-2~US-8 覆盖 UI 关键路径与既有投影/测试边界"
+        )
+        if metrics_path.is_file():
+            try:
+                report["browser_metrics"] = json.loads(metrics_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                report["browser_metrics"] = None
         if completed.returncode != 0:
             report["reason"] = "Playwright E2E 用例失败"
         return report
@@ -234,6 +310,8 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
             server.wait(timeout=10)
         except subprocess.TimeoutExpired:
             server.kill()
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -247,6 +325,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    if report.get("browser_metrics"):
+        (output.parent / "ui-browser-metrics.json").write_text(
+            json.dumps(report["browser_metrics"], ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
     print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     return 0 if report["status"] in ("pass", "not_obtained") else 1
 

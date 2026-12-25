@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchReview, submitReview } from "./api";
+import { fetchReview, openGate, submitReview } from "./api";
 import type { AnnotationAnchor, ReviewProjection } from "./types";
 
 interface ReviewViewProps {
@@ -35,6 +35,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [openingGate, setOpeningGate] = useState<string | null>(null);
   const [gate, setGate] = useState("G1");
   const [decision, setDecision] = useState("comment");
   const [comment, setComment] = useState("");
@@ -65,7 +66,14 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setReview(await fetchReview(runId));
+      const nextReview = await fetchReview(runId);
+      setReview(nextReview);
+      const activeGate = ["G1", "G2", "G3", "G4", "G5"].find((gateId) =>
+        ["WAITING_REVIEW", "IN_REVIEW", "CHANGES_REQUESTED"].includes(
+          nextReview.gates[gateId]?.status ?? "",
+        ),
+      );
+      if (activeGate) setGate(activeGate);
       setError(null);
     } catch (caught) {
       setReview(null);
@@ -118,6 +126,20 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
     setResponseText("");
   };
 
+  const handleOpenGate = async (gateId: string) => {
+    setOpeningGate(gateId);
+    try {
+      const result = await openGate(runId, gateId);
+      setReview(result.review);
+      setGate(gateId);
+      setError(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setOpeningGate(null);
+    }
+  };
+
   const submit = async () => {
     setSubmitting(true);
     try {
@@ -166,6 +188,16 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
             {state.stale_reason && (
               <p className="muted">{state.stale_reason}</p>
             )}
+            {state.status === "PENDING" && (
+              <button
+                type="button"
+                data-open-gate={gateId}
+                disabled={openingGate === gateId}
+                onClick={() => void handleOpenGate(gateId)}
+              >
+                {openingGate === gateId ? "打开中…" : `打开闸门 ${gateId}`}
+              </button>
+            )}
           </article>
         ))}
       </div>
@@ -175,7 +207,11 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
         <div className="form-row">
           <label>
             Gate
-            <select value={gate} onChange={(event) => setGate(event.target.value)}>
+            <select
+              data-testid="review-gate-select"
+              value={gate}
+              onChange={(event) => setGate(event.target.value)}
+            >
               {["G1", "G2", "G3", "G4", "G5"].map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -186,6 +222,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
           <label>
             Decision
             <select
+              data-testid="review-decision"
               value={decision}
               onChange={(event) => setDecision(event.target.value)}
             >
@@ -199,6 +236,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
         <label className="form-wide">
           审查意见
           <textarea
+            data-testid="review-comment"
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             rows={2}
@@ -212,6 +250,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
           <label>
             artifact_ref
             <input
+              data-testid="annotation-artifact-ref"
               value={artifactRef}
               onChange={(event) => setArtifactRef(event.target.value)}
             />
@@ -284,6 +323,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
           <label className="form-wide">
             selected_text
             <input
+              data-testid="annotation-selected-text"
               value={selectedText}
               onChange={(event) => setSelectedText(event.target.value)}
             />
@@ -291,11 +331,12 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
           <label className="form-wide">
             comment
             <input
+              data-testid="annotation-comment"
               value={annotationComment}
               onChange={(event) => setAnnotationComment(event.target.value)}
             />
           </label>
-          <button type="button" onClick={addAnnotation}>
+          <button type="button" data-testid="add-annotation" onClick={addAnnotation}>
             添加批注
           </button>
         </div>
@@ -348,6 +389,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
               <label>
                 directive
                 <select
+                  data-testid="agent-directive-select"
                   value={responseDirective}
                   onChange={(event) => setResponseDirective(event.target.value)}
                 >
@@ -362,6 +404,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
               <label>
                 status
                 <select
+                  data-testid="agent-response-status"
                   value={responseStatus}
                   onChange={(event) =>
                     setResponseStatus(
@@ -377,11 +420,12 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
               <label className="form-wide">
                 response
                 <input
+                  data-testid="agent-response-text"
                   value={responseText}
                   onChange={(event) => setResponseText(event.target.value)}
                 />
               </label>
-              <button type="button" onClick={addResponse}>
+              <button type="button" data-testid="add-agent-response" onClick={addResponse}>
                 添加回应
               </button>
             </div>
@@ -399,7 +443,7 @@ export default function ReviewView({ runId, refreshToken }: ReviewViewProps) {
       </section>
 
       <div className="submit-row">
-        <button type="button" disabled={submitting} onClick={() => void submit()}>
+        <button type="button" data-testid="submit-review" disabled={submitting} onClick={() => void submit()}>
           {submitting ? "提交中…" : "提交审查"}
         </button>
       </div>

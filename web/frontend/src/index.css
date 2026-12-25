@@ -643,3 +643,50 @@ input:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+.create-dialog {
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #111827;
+  padding: 1rem;
+}
+
+.dialog-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.create-grid {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.create-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.input-mapping-preview {
+  border: 1px dashed #60a5fa;
+  border-radius: 6px;
+  padding: 0.65rem;
+  margin: 0.75rem 0;
+  background: #0f172a;
+  font-size: 0.85rem;
+}
+
+.action-message {
+  color: #7dd3fc;
+}
+
+.run-controls {
+  flex-wrap: wrap;
+}

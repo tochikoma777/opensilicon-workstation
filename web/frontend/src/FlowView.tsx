@@ -6,6 +6,9 @@ interface FlowViewProps {
   loading: boolean;
   error: string | null;
   onSelectNode?: (node: FlowNode) => void;
+  onAdvance?: () => void;
+  actionBusy?: boolean;
+  actionError?: string | null;
 }
 
 interface EdgePath {
@@ -53,6 +56,7 @@ function NodeCard({
       className={classes}
       data-node-id={node.id}
       data-status={node.status}
+      data-mode={node.mode ?? ""}
       data-display-kind={node.display_kind}
       role="button"
       tabIndex={0}
@@ -104,7 +108,15 @@ function NodeCard({
   );
 }
 
-export default function FlowView({ flow, loading, error, onSelectNode }: FlowViewProps) {
+export default function FlowView({
+  flow,
+  loading,
+  error,
+  onSelectNode,
+  onAdvance,
+  actionBusy,
+  actionError,
+}: FlowViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const [paths, setPaths] = useState<EdgePath[]>([]);
@@ -175,11 +187,17 @@ export default function FlowView({ flow, loading, error, onSelectNode }: FlowVie
 
   return (
     <section className="flow-panel">
+      {actionError && <p className="panel-error" role="alert">{actionError}</p>}
       <div className="flow-summary">
         <span>{stageCount} Stage</span>
         <span>{gateCount} Gate</span>
         <span>{flow.back_edges.length} 回边</span>
         <span>latest_seq {flow.latest_seq}</span>
+        {onAdvance && (
+          <button type="button" disabled={actionBusy} onClick={onAdvance}>
+            {actionBusy ? "执行中…" : "执行下一阶段"}
+          </button>
+        )}
         <button
           type="button"
           className={viewMode === "full" ? "active" : ""}
@@ -283,6 +301,7 @@ export default function FlowView({ flow, loading, error, onSelectNode }: FlowVie
                     node={node}
                     checkpoints={checkpointsByParent.get(node.id) ?? []}
                     registerRef={registerRef}
+                    onSelect={onSelectNode}
                   />
                 ))}
               </div>

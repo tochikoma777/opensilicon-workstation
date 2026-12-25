@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchFlow } from "./api";
+import { executeStage, fetchFlow, openGate } from "./api";
 import AgentView from "./AgentView";
 import ArtifactsView from "./ArtifactsView";
 import CommandPalette, { type CommandItem } from "./CommandPalette";
@@ -10,6 +10,7 @@ import FlowView from "./FlowView";
 import LayoutView from "./LayoutView";
 import LogsView from "./LogsView";
 import ReviewView from "./ReviewView";
+import RunCreateDialog from "./RunCreateDialog";
 import TraceabilityView from "./TraceabilityView";
 import type { FlowNode, FlowProjection } from "./types";
 
@@ -93,6 +94,10 @@ export default function App() {
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [permission, setPermission] = useState<string>(
     typeof Notification !== "undefined" ? Notification.permission : "unsupported",
   );
@@ -177,6 +182,85 @@ export default function App() {
     window.history.replaceState(null, "", `?run=${encodeURIComponent(next)}`);
   };
 
+  const executeNode = async (nodeId: string) => {
+    setActionBusy(true);
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      const result = await executeStage(runId, nodeId);
+      setFlow(result.flow);
+      setActionMessage(`${nodeId} → ${result.status}（ui-fixture，非 EDA/LLM 签核）`);
+      setSelectedNode(null);
+      setRefreshToken((value) => value + 1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const openGateAndReview = async (gateId: string) => {
+    setActionBusy(true);
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      const result = await openGate(runId, gateId);
+      setFlow(result.flow);
+      setTab("review");
+      setActionMessage(`${gateId} 已进入 WAITING_REVIEW，请在 Review 屏提交审查`);
+      setRefreshToken((value) => value + 1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const advanceNext = async () => {
+    if (!flow) return;
+    let latest = flow;
+    try {
+      latest = await fetchFlow(runId);
+      setFlow(latest);
+    } catch {
+      // fall back to the last projected flow; API action will report real errors
+    }
+    const nodeMap = new Map(latest.nodes.map((node) => [node.id, node]));
+    const satisfied = (nodeId: string): boolean => {
+      const deps = nodeMap.get(nodeId)?.dependencies ?? [];
+      return deps.every((depId) => {
+        const dep = nodeMap.get(depId);
+        if (!dep) return false;
+        if (dep.status === "SKIPPED") return satisfied(depId);
+        return dep.status === "SUCCEEDED";
+      });
+    };
+    const next = latest.nodes.find((node) => {
+      if (node.status === "SKIPPED" || node.status === "SUCCEEDED") return false;
+      if (node.kind === "gate") {
+        if (["PENDING", "WAITING_REVIEW", "IN_REVIEW", "CHANGES_REQUESTED"].includes(node.status)) {
+          return satisfied(node.id);
+        }
+        return false;
+      }
+      return ["PENDING", "STALE"].includes(node.status) && satisfied(node.id);
+    });
+    if (!next) {
+      setActionMessage("当前没有可执行的下一阶段");
+      return;
+    }
+    if (next.kind === "gate") {
+      if (next.status === "PENDING") {
+        await openGateAndReview(next.id);
+      } else {
+        setTab("review");
+        setActionMessage(`${next.id} 正在等待审查`);
+      }
+      return;
+    }
+    await executeNode(next.id);
+  };
+
   const requestNotifications = async () => {
     if (typeof Notification === "undefined") {
       setPermission("unsupported");
@@ -229,6 +313,9 @@ export default function App() {
           </p>
         </div>
         <div className="run-controls">
+          <button type="button" onClick={() => setCreateOpen(true)}>
+            新建 Run
+          </button>
           <input
             aria-label="Run ID"
             value={draftRunId}
@@ -309,6 +396,9 @@ export default function App() {
             loading={loading}
             error={error}
             onSelectNode={(node) => setSelectedNode(node)}
+            onAdvance={() => void advanceNext()}
+            actionBusy={actionBusy}
+            actionError={actionError}
           />
         )}
         {tab === "review" && (
@@ -353,8 +443,42 @@ export default function App() {
             <dt>STALE 原因</dt><dd>{selectedNode.stale_reason ?? "—"}</dd>
             <dt>批准</dt><dd>{JSON.stringify(selectedNode.approval)}</dd>
           </dl>
+          {selectedNode.kind === "stage" &&
+            ["PENDING", "STALE"].includes(selectedNode.status) && (
+              <button type="button" disabled={actionBusy} onClick={() => void executeNode(selectedNode.id)}>
+                执行此阶段
+              </button>
+            )}
+          {selectedNode.kind === "gate" && selectedNode.status === "PENDING" && (
+            <button type="button" disabled={actionBusy} onClick={() => void openGateAndReview(selectedNode.id)}>
+              打开此闸门
+            </button>
+          )}
         </aside>
       )}
+      {(actionError || actionMessage) && (
+        <p
+          className={actionError ? "panel-error" : "action-message"}
+          role={actionError ? "alert" : "status"}
+          data-testid="action-status"
+        >
+          {actionError ?? actionMessage}
+        </p>
+      )}
+      <RunCreateDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(newRunId) => {
+          setRunId(newRunId);
+          setDraftRunId(newRunId);
+          window.history.replaceState(null, "", `?run=${encodeURIComponent(newRunId)}`);
+          setTab("flow");
+          setSelectedNode(null);
+          setActionError(null);
+          setActionMessage(`Run ${newRunId} 已创建并启动`);
+          setRefreshToken((value) => value + 1);
+        }}
+      />
       <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
     </div>
   );

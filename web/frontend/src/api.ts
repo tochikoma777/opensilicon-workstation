@@ -46,6 +46,76 @@ export function fetchFlow(runId: string): Promise<FlowProjection> {
   return getJson(`/api/v1/runs/${encodeURIComponent(runId)}/flow`);
 }
 
+export interface RunCreatePayload {
+  run_id?: string;
+  requirement?: string;
+  spec?: string;
+  rtl?: string;
+  skip_s0?: boolean;
+  skip_s1?: boolean;
+  skip_s0_reason?: string;
+  skip_s1_reason?: string;
+}
+
+export interface RunCreateResult {
+  created: boolean;
+  run_id: string;
+  manifest_digest: string;
+  binding: Record<string, string>;
+  input_mapping: Record<string, unknown>;
+  flow: FlowProjection;
+  workspace: string;
+  execution_boundary: string;
+}
+
+export function previewInputMapping(
+  payload: RunCreatePayload,
+): Promise<Record<string, unknown>> {
+  return postJson("/api/v1/input-mapping", {
+    has_requirement: Boolean(payload.requirement?.trim()),
+    has_spec: Boolean(payload.spec?.trim()),
+    has_rtl: Boolean(payload.rtl?.trim()),
+    skip_s0: Boolean(payload.skip_s0),
+    skip_s1: Boolean(payload.skip_s1),
+    skip_s0_reason: payload.skip_s0_reason,
+    skip_s1_reason: payload.skip_s1_reason,
+  });
+}
+
+export function createRun(payload: RunCreatePayload): Promise<RunCreateResult> {
+  return postJson("/api/v1/runs", payload);
+}
+
+export function startRun(runId: string): Promise<{ run_id: string; flow: FlowProjection }> {
+  return postJson(`/api/v1/runs/${encodeURIComponent(runId)}/start`, {});
+}
+
+export function openGate(
+  runId: string,
+  gateId: string,
+): Promise<{ run_id: string; gate: string; flow: FlowProjection; review: ReviewProjection }> {
+  return postJson(
+    `/api/v1/runs/${encodeURIComponent(runId)}/gates/${encodeURIComponent(gateId)}/open`,
+    {},
+  );
+}
+
+export function executeStage(
+  runId: string,
+  nodeId: string,
+  payload: Record<string, unknown> = {},
+): Promise<{
+  run_id: string;
+  node_id: string;
+  status: string;
+  flow: FlowProjection;
+}> {
+  return postJson(
+    `/api/v1/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(nodeId)}/execute`,
+    payload,
+  );
+}
+
 export function fetchLogs(runId: string, lastSeq: number): Promise<LogsResponse> {
   const query = new URLSearchParams({ last_seq: String(lastSeq) });
   return getJson(
