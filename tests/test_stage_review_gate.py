@@ -25,7 +25,6 @@ DOCS = [
     "docs/文档维护日志.md",
     "docs/状态.md",
     "CODEBUDDY.md",
-    "README.md",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
     "docs/记录/数据源手册.md",

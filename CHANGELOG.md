@@ -1,7 +1,7 @@
 # CHANGELOG
 
 > **文件名**：CHANGELOG.md（固定，不带版本号）
-> **当前版本**：v0.7 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-25
+> **当前版本**：v0.8 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-25
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：每个 tag 交付了什么
@@ -12,8 +12,8 @@
 正式发布 tag（负责人 D25 书面接受当前 L-7 全芯片签核边界；D26 确认追加；annotated tag `0b9e9440f6425b2fbdef09fca66d1df138dab6db` 指向最后代码提交 `ba590a7fbcc29c88b6d60996097021cbde298c6c`，阶段 10 无新增实现代码）。
 
 - 交付基线：M0~M4 全链路 + 阶段 6/7/8/9：Sky130A pad ring full-chip GDS（83 pads）与第二连通性 LVS MATCH；`V1~V8` 8/8 pass（阶段 8/9 证据，V5 UI 19 passed / 16 项 UI 验收）；UI Run 创建/启动/审批/执行触发 API 与真实 US-1 路径；RTL 覆盖率、真实 API 全流程、SBOM/离线证据包/compose 部署/Playwright E2E/UI 审计；阶段 10 D24 受控预算复测：Magic Streamout 600s 完成完整 GDS（69,931,610 bytes，sha256 `c07f2742...`），Magic vs KLayout XOR=89/67 层，自 XOR=0/67 层。
-- 已知问题 / 边界（发布声明必须保留）：**full-chip 签核未通过/未收口，不宣称签核通过或商业 sign-off 等价**——KLayout DRC 1367 违例（全部在 pad 环带，1279 条 wide/huge-metal 间距规则）、Netgen LVS 顶层 pin matching 失败（非 MATCH，layout 缺 VDD/VSS，65 pin mismatch）、Magic DRC/Density/Filler/Antenna 与 KLayout LVS deck 仍超止损、Magic-vs-KLayout XOR=89 非 0、阶段 8 保留 max slew 29 / max cap 16 违例、seal ring 仅 100×100µm 小样未并入 full-chip GDS；本地零外联 LLM 为缺口（使用负责人 API 完成真实评测）、GF180MCU PDK 未获得、V10 外部贡献者/外部试用 0/3 补强非阻断、axe-core 未获得、无 git remote（L-1）、L-6 S0 规格歧义待处理。
-- 证据与报告：`evidence/stage10/fullchip-rerun-summary.json`、`docs/记录/阶段10-L-7签核复测记录.md`、`docs/记录/验收报告/阶段10-—-2026-12-25.md`；边界接受见 `docs/决策台账.md` D25/D26。
+- 已知问题 / 边界（发布声明必须保留）：**full-chip 签核未通过/未收口，不宣称签核通过或商业 sign-off 等价**——KLayout DRC 1367 违例（全部在 pad 环带，1279 条 wide/huge-metal 间距规则）、Netgen LVS 顶层 pin matching 失败（非 MATCH，layout 缺 VDD/VSS，65 pin mismatch）、Magic DRC/Density/Filler/Antenna 与 KLayout LVS deck 仍超止损、Magic-vs-KLayout XOR=89 非 0、阶段 8 保留 max slew 29 / max cap 16 违例、seal ring 仅 100×100µm 小样未并入 full-chip GDS；本地零外联 LLM 为缺口（使用负责人 API 完成真实评测）、GF180MCU PDK 未获得、IHP×spm NoiseProfile 未标定（V9 IHP pairing unevaluated）、V10 外部贡献者/外部试用 0/3 补强非阻断、axe-core 未获得、L-1 PR CI 远端尚未触发/观测（`origin` 已配置并推送 `master`/`v1.0.0`）、L-6 S0 规格歧义待处理。再评估信号见 `docs/状态.md` §8 台账。
+- 证据与报告：`evidence/stage10/fullchip-rerun-summary.json`、`docs/记录/阶段10-L-7签核复测记录.md`、`docs/记录/验收报告/阶段10-—-2026-12-25.md`；边界接受见 `docs/决策台账.md` D25/D26（阶段 11 结项收尾授权见 D27）。
 
 ## v0.5.0-m4 — 2026-12-22
 

@@ -12,6 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 # 完整文档体系：核心 8 份 + 状态 + 其余占位 + CHANGELOG
+# README.md 面向外部读者，不承载内部文档头（版本/维护方等），不在此列表校验
 DOCS = [
     "docs/参考/原始需求.md",
     "docs/决策台账.md",
@@ -20,7 +21,6 @@ DOCS = [
     "docs/文档维护日志.md",
     "docs/状态.md",
     "CODEBUDDY.md",
-    "README.md",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
     "docs/记录/数据源手册.md",

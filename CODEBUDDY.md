@@ -3,7 +3,7 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.33 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-25
+> **当前版本**：v0.34 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-25
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
@@ -23,7 +23,7 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 | 阶段收尾 | `/end` |
 | 安装锁定依赖（含测试） | `python -m pip install --constraint requirements.lock.txt -e '.[test]'` |
 | 安装测试依赖（轻量） | `python -m pip install pytest` |
-| 跑全部测试（当前基线 261 passed） | `python -m pytest tests/ -q` |
+| 跑全部测试（当前基线 257 passed） | `python -m pytest tests/ -q` |
 | 按阶段过滤测试（示例） | `python -m pytest tests/ -q -k m1` |
 | 跑单个测试文件 | `python -m pytest tests/test_doc_headers.py -q` |
 | 跑单个测试用例 | `python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q` |
@@ -77,7 +77,7 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 
 ## 1. 这个仓库是什么
 
-- 当前进度与里程碑以 `docs/状态.md` §2 为准（阶段 tag 最新 `v0.5.0-m4`，无阶段 tag；`v1.0.0` 正式发布 tag 已于 2026-12-25 追加（D26，指向 `ba590a7...`）；阶段 10 已由负责人 `/end` 收尾，阶段 11 待执行）。阶段历史、验收报告与证据索引见 `docs/状态.md`、`docs/记录/验收报告/README.md`、`evidence/`，不再在此重复。
+- 当前进度与里程碑以 `docs/状态.md` §2 为准（最新阶段 tag 为 `v0.5.0-m4`；阶段 10 无阶段 tag；`v1.0.0` 正式发布 tag 已于 2026-12-25 追加（D26，指向 `ba590a7...`）；阶段 10 已由负责人 `/end` 收尾，阶段 11 待执行）。阶段历史、验收报告与证据索引见 `docs/状态.md`、`docs/记录/验收报告/README.md`、`evidence/`，不再在此重复。
 - 各阶段实现与测试职责见 §4.1 / §4.2；`.env` 与密钥纪律见 §4.3。
 
 OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源 LLM 的人机协同数字芯片开发工作站；输入功能需求，产出开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的完整 GDSII；全流程状态、日志、审查、迭代、证据与交互在 Web UI 完成。
@@ -241,7 +241,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 ## 7. 空态登记
 
 - `—` 空态清单以 `docs/状态.md` §7 为准；当前主要缺口：IHP×spm T 未标定、成本账单、V10 外部贡献者/试用者记录、GF180MCU PDK、full-chip DRC/LVS/天线/密度签核（D25 负责人书面接受边界，D22 门槛满足；full-chip 签核未通过事实保留；`v1.0.0` tag 已于 2026-12-25 追加（D26），不宣称签核通过）。
-- 当前测试基线 261 passed（核对日 2026-12-25）；各测试文件职责见 §4.2；PR/每日 CI 说明见 §0 注。
+- 当前测试基线 257 passed（核对日 2026-12-25）；各测试文件职责见 §4.2；PR/每日 CI 说明见 §0 注。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。
 
 ## 8. 易错点（不要做）
