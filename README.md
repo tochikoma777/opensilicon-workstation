@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache-2.0"/>
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+"/>
   <img src="https://img.shields.io/badge/node-18%2B%20%28CI%2020%29-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 18+"/>
-  <img src="https://img.shields.io/badge/tests-257%20passed-brightgreen?style=flat-square" alt="tests 257 passed"/>
+  <img src="https://img.shields.io/badge/tests-262%20passed-brightgreen?style=flat-square" alt="tests 262 passed"/>
   <img src="https://img.shields.io/badge/V1--V8-8%2F8%20pass-16a34a?style=flat-square" alt="V1-V8 8/8 pass"/>
   <img src="https://img.shields.io/badge/full--chip%20signoff-not%20passed-d97706?style=flat-square" alt="full-chip signoff not passed"/>
 </p>
@@ -49,7 +49,7 @@ OSW（OpenSilicon Workstation）把「自然语言功能需求 → 开源 PDK �
 | LLM 生成的 RTL/脚本不敢直接跑 | LLM 输出视为不可信：受限容器沙箱、seccomp、路径/命令/env 白名单、JSON Schema 校验、工具边界与高风险 HITL 闸门 |
 | UI 只是“附属页面” | UI 是核心亮点：9 核心屏 + 3 抽屉 + ⌘K，唯一核心 KPI 是**决策延迟**（失败后多久知道发生了什么、为什么、下一步点哪里） |
 
-**当前状态**：`v1.0.0`（2026-12-25，annotated tag `0b9e944...` 指向代码提交 `ba590a7...`）；V1~V8 8/8 pass（阶段 8/9 证据）；结项收尾已完成（D27），进入受控维护模式，维护卡挂起。详见 [`docs/状态.md`](docs/状态.md) 与 [`docs/记录/结项总结报告.md`](docs/记录/结项总结报告.md)。回归基线：257 passed · 门禁与文档头 83 passed · smoke 24/24 · license-check pass · 前端构建通过。
+**当前状态**：`v1.0.0`（2026-12-25，annotated tag `0b9e944...` 指向代码提交 `ba590a7...`）；V1~V8 8/8 pass（阶段 8/9 证据）；结项收尾已完成（D27），进入受控维护模式，维护卡挂起。详见 [`docs/状态.md`](docs/状态.md) 与 [`docs/记录/结项总结报告.md`](docs/记录/结项总结报告.md)。回归基线：262 passed · 门禁与文档头 88 passed · smoke 24/24 · license-check pass · 前端构建通过。
 
 ## 核心能力
 
@@ -171,10 +171,10 @@ python -m pytest tests/test_stage_review_gate.py -q
 ```
 
 ```text
-# 预期结果（2026-12-25 实测）
-257 passed, 1 warning
+# 预期结果（2026-12-27 实测）
+262 passed, 1 warning
 [smoke] PASS 启动包骨架完整，证据非空
-83 passed
+88 passed
 ```
 
 > `docker compose -f deploy/docker-compose.yml up -d osw` 已实测 `/health` 返回 200（见 `evidence/m3/compose-smoke.json`）。真实 EDA 流程命令见下方「工作流与常用命令」。
@@ -257,7 +257,7 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 | 目的 | 命令 |
 |---|---|
 | 安装测试依赖 | `python -m pip install pytest` |
-| 跑全部测试（基线 257 passed） | `python -m pytest tests/ -q` |
+| 跑全部测试（基线 262 passed） | `python -m pytest tests/ -q` |
 | 跑单个测试文件 | `python -m pytest tests/test_doc_headers.py -q` |
 | 跑单个测试用例 | `python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q` |
 | 冒烟 / 启动包文档校验 | `python tests/smoke_bootstrap.py` |
@@ -326,7 +326,7 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 | `pdk_configs/` / `demo/` | SKY130A / IHP SG13G2 配置与 deck inventory；锚点 `uart_apb` 与第二 demo `spm`、芯片配置 |
 | `deploy/` | docker-compose / Dockerfile、seccomp、copyleft 源码获取台账、离线证据包 |
 | `docs/` | 文档导航（`docs/README.md`）、需求转录、决策台账、设计方案、执行手册、状态、验收报告、提案、贡献模板、社区材料、`docs/资源/readme/` 截图 |
-| `tests/` | 契约 / 状态机 / Adapter / 沙箱 / 投影 / 噪声 / 覆盖率 / 文档头 / 审查门禁等 261 个测试 |
+| `tests/` | 契约 / 状态机 / Adapter / 沙箱 / 投影 / 噪声 / 覆盖率 / 文档头 / 审查门禁等 262 个测试 |
 
 ## 文档
 
