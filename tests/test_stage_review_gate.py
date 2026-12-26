@@ -60,6 +60,40 @@ ALLOWED_VERDICTS = {"已裁决", "不适用", "待裁决", "已回滚"}
 ALLOWED_IN_FINAL = {"是", "否"}
 REQUIRED_COLUMNS = 7  # 位置/改动/来源/真实性/正优化/裁决状态/是否进入定稿结论
 
+# 中英 README 共同事实锚点（语言无关的版本/数字/标识/路径），防止英文翻译版随中文更新而漂移
+README_FACT_ANCHORS = [
+    "v1.0.0", "0b9e944", "ba590a7", "24/24", "8/8 pass",
+    "1367", "XOR=89", "65 pin mismatch", "91.36%", "102ms", "109ms", "16/16",
+    "19 passed", "T=[0,0]", "0/3", "D25", "D26", "D27", "full-chip", "ui-fixture",
+    "deepseek-flash", "GF180MCU", "IHP SG13G2", "SKY130A", "uart_apb",
+    "LibreLane 3.0.17", "S0~S15", "R1~R4", "SKIPPED/not_enabled",
+    "docs/状态.md", "docs/决策台账.md", "docs/设计方案.md", "docs/执行手册.md",
+    "docs/记录/结项总结报告.md", "CODEBUDDY.md", "CONTRIBUTING.md", "CHANGELOG.md",
+]
+
+# 英文版不得残留的过时里程碑口径（头已对齐、正文停在旧阶段的历史故障）
+README_EN_STALE = [
+    "V1~V8 honestly 5/8", "pending owner acceptance", "M4 (in progress)",
+    "Not done before v1.0", "docs/rfcs/", "docs/contribution-templates/", "v0.5.0-m4",
+]
+
+
+def check_readme_parity(zh, en):
+    """返回中英 README 事实一致性失败原因列表；空列表表示通过。"""
+    failures = []
+    for anchor in README_FACT_ANCHORS:
+        if anchor not in zh:
+            failures.append(f"中文版缺锚点 {anchor}（请同步锚点表）")
+        elif anchor not in en:
+            failures.append(f"README.en.md 缺事实锚点 {anchor}")
+    for stale in README_EN_STALE:
+        if stale in en:
+            failures.append(f"README.en.md 残留过时口径 {stale}")
+    for cmd in CMDS:
+        if cmd not in en:
+            failures.append(f"README.en.md 缺常用命令 {cmd}")
+    return failures
+
 
 def read(rel):
     return (ROOT / rel).read_text(encoding="utf-8")
@@ -213,3 +247,36 @@ def test_gate_rejects_illegal_verdict():
 
 def test_gate_accepts_valid_rows():
     assert check_change_rows([_row(), _row(verdict="不适用"), _row(verdict="待裁决", in_final="否")]) == []
+
+
+# ---- 中英 README 事实一致性门禁与负例 ----
+
+
+def test_english_readme_parity_with_chinese():
+    failures = check_readme_parity(read("README.md"), read("README.en.md"))
+    assert not failures, "中英 README 事实一致性门禁拦截：\n  - " + "\n  - ".join(failures)
+
+
+def test_english_readme_tag_matches_status():
+    en_tag = re.search(r"\*\*对应 tag\*\*：`([^`]+)`", read("README.en.md"))
+    status_tag = re.search(r"\*\*对应 tag\*\*：`([^`]+)`", read("docs/状态.md"))
+    assert en_tag and status_tag and en_tag.group(1) == status_tag.group(1), \
+        "README.en.md 对应 tag 与状态文档不一致"
+
+
+def test_readme_parity_rejects_missing_anchor():
+    zh = "v1.0.0 " + " ".join(README_FACT_ANCHORS) + " " + " ".join(CMDS)
+    en = zh.replace("XOR=89", "")
+    assert any("XOR=89" in f for f in check_readme_parity(zh, en))
+
+
+def test_readme_parity_rejects_stale_marker():
+    zh = "v1.0.0 " + " ".join(README_FACT_ANCHORS) + " " + " ".join(CMDS)
+    en = zh + " M4 (in progress)"
+    assert any("过时口径" in f for f in check_readme_parity(zh, en))
+
+
+def test_readme_parity_rejects_missing_command():
+    zh = "v1.0.0 " + " ".join(README_FACT_ANCHORS) + " " + " ".join(CMDS)
+    en = zh.replace(CMDS[1], "")
+    assert any(CMDS[1] in f for f in check_readme_parity(zh, en))
