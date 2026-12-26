@@ -5,7 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ci.run_e2e import run_e2e
+from ci.run_e2e import (
+    EXPECTED_E2E,
+    EXPECTED_US,
+    _playwright_passed_titles,
+    _scenario_ids,
+    run_e2e,
+)
 from ci.run_m3_evidence import run_evidence as run_m3_evidence
 from ci.ui_audit import contrast_ratio, run_ui_audit
 from ci.v_checks import evaluate_v_checks
@@ -41,9 +47,12 @@ def test_ui_audit_reports_nine_screens_drawers_palette_and_honest_16():
         assert any(item["status"] == "not_obtained" for item in report["acceptance_16"])
 
     fake_e2e = {"status": "pass", "scenarios": [], "us_scenarios": []}
-    with_e2e = run_ui_audit(ROOT, e2e_report=fake_e2e)
-    assert with_e2e["e2e"]["status"] == "pass"
-    assert any(item["id"] == 16 and item["status"] == "pass" for item in with_e2e["acceptance_16"])
+    with_fake = run_ui_audit(ROOT, e2e_report=fake_e2e)
+    assert with_fake["e2e"]["status"] == "fail"
+    assert not any(
+        item["id"] == 16 and item["status"] == "pass"
+        for item in with_fake["acceptance_16"]
+    )
 
 
 def test_e2e_runner_is_honest_when_browser_dependencies_absent():
@@ -53,6 +62,15 @@ def test_e2e_runner_is_honest_when_browser_dependencies_absent():
         assert "未获得 + 原因" in report["reason"] or report["reason"]
     assert report["scenarios"] == [f"E2E-{index}" for index in range(1, 11)]
     assert report["us_scenarios"] == [f"US-{index}" for index in range(1, 9)]
+    sample_stdout = (
+        "  ✓  1 [chromium] › e2e/e2e-1-10.spec.ts:12:1 › E2E-1 onboarding (177ms)\n"
+        "  ✓ 12 [chromium] › e2e/e2e-us1.spec.ts:188:1 › US-1 quality: a11y (835ms)\n"
+        "  ✘  2 [chromium] › e2e/e2e-us1.spec.ts:53:1 › E2E-US1 failed (1.2s)\n"
+    )
+    titles = _playwright_passed_titles(sample_stdout)
+    assert titles == ["E2E-1 onboarding", "US-1 quality: a11y"]
+    assert _scenario_ids(titles, EXPECTED_E2E) == ["E2E-1"]
+    assert _scenario_ids(titles, EXPECTED_US) == ["US-1"]
 
 
 def test_v_checks_never_aggregate_missing_evidence_to_green(tmp_path):

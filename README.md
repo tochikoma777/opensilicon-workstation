@@ -32,7 +32,7 @@
 
 OSW（OpenSilicon Workstation）把「自然语言功能需求 → 开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的 GDSII」压缩到「一个人 + 一套 100% 免费/开源工具链 + 一个浏览器界面」。它不把“跑通一次”当成结论：每阶段 exit criteria 可程序化判定，每条结论沿证据链回溯到原始报告与产物 digest，可复现性按 R1~R4 与**实测噪声阈值 T** 分层判定，审查、迭代、证据与交互统一在一个 Web 工作台完成。
 
-> **先看边界**：`v1.0.0` 已发布，但 **full-chip 签核未通过**（KLayout DRC 1367 违例全在 pad 环带、Netgen LVS 顶层 pin matching 失败、Magic DRC/Density/Filler/Antenna 与 KLayout LVS deck 超止损、Magic-vs-KLayout XOR=89）。该边界由负责人 D25 书面接受、D26 确认发布；**不宣称签核通过或商业 sign-off 等价**。完整事实见 [阶段 10 L-7 复测记录](docs/记录/阶段10-L-7签核复测记录.md) 与 [结项总结报告](docs/记录/结项总结报告.md)。
+> **先看边界**：`v1.0.0` 已发布，但 **full-chip 签核未通过**（KLayout DRC 1367 违例全在 pad 环带、Netgen LVS 顶层 pin matching 失败、Magic DRC/Density/Filler/Antenna 与 KLayout LVS deck 超止损、Magic-vs-KLayout XOR=89）。该边界由负责人 D25 书面接受、D26 确认发布；**不宣称签核通过或商业 sign-off 等价**。完整事实见 [阶段 10 L-7 复测记录](docs/记录/阶段记录/阶段-10-L-7签核复测记录.md) 与 [结项总结报告](docs/记录/结项总结报告.md)。
 
 **适合谁**：想用 100% 开源工具链走通 130/180nm 数字芯片流程、并需要可追溯证据链的工程师 / 研究教学团队 / 开源 EDA 贡献者；需要把审查、诊断、证据导出与 UI 交互做成闭环的平台构建者。
 
@@ -114,25 +114,25 @@ flowchart TB
 ## 界面预览
 
 <p align="center">
-  <img src="docs/assets/readme/flow.png" alt="OSW Flow 屏：S0~S15 阶段 DAG、5 个闸门、受控回边与实时状态" width="100%"/>
+  <img src="docs/资源/readme/flow.png" alt="OSW Flow 屏：S0~S15 阶段 DAG、5 个闸门、受控回边与实时状态" width="100%"/>
 </p>
 
 <p align="center"><sub><b>Flow</b>：S0~S15 阶段 DAG、5 个闸门、受控回边与实时状态（可展开阶段详情与日志）</sub></p>
 
 | Review：结构化批注与 @agent 回应配对 | Evidence：四段式结论卡与 S/R 徽标 |
 |---|---|
-| <img src="docs/assets/readme/review.png" alt="Review 屏：批注、@agent 指令配对与审查决策" width="100%"/><br/><sub>结构化批注、`@agent` 指令与 Agent 回应配对、闸门审查决策</sub> | <img src="docs/assets/readme/evidence.png" alt="Evidence 屏：四段式结论卡、自证 S0 与可复现 R1 徽标" width="100%"/><br/><sub>四段式结论卡、自证 S0 / 可复现 R1 徽标、离线证据包导出</sub> |
+| <img src="docs/资源/readme/review.png" alt="Review 屏：批注、@agent 指令配对与审查决策" width="100%"/><br/><sub>结构化批注、`@agent` 指令与 Agent 回应配对、闸门审查决策</sub> | <img src="docs/资源/readme/evidence.png" alt="Evidence 屏：四段式结论卡、自证 S0 与可复现 R1 徽标" width="100%"/><br/><sub>四段式结论卡、自证 S0 / 可复现 R1 徽标、离线证据包导出</sub> |
 
 | Compare：噪声带与判定（within_noise / unevaluated） | Diagnostics：噪声结论、可能原因与下一步操作 |
 |---|---|
-| <img src="docs/assets/readme/compare.png" alt="Compare 屏：baseline/current/delta 与噪声带 T 位置" width="100%"/><br/><sub>baseline / current / delta 与噪声带 T 位置；T 内差异灰显，T 未标定不展示优劣</sub> | <img src="docs/assets/readme/diagnostics.png" alt="Diagnostics 屏：噪声结论、故障原因与修复建议、日志尾部" width="100%"/><br/><sub>噪声结论、可能原因概率、建议操作与日志尾部；T 来源可追溯</sub> |
+| <img src="docs/资源/readme/compare.png" alt="Compare 屏：baseline/current/delta 与噪声带 T 位置" width="100%"/><br/><sub>baseline / current / delta 与噪声带 T 位置；T 内差异灰显，T 未标定不展示优劣</sub> | <img src="docs/资源/readme/diagnostics.png" alt="Diagnostics 屏：噪声结论、故障原因与修复建议、日志尾部" width="100%"/><br/><sub>噪声结论、可能原因概率、建议操作与日志尾部；T 来源可追溯</sub> |
 
 | Traceability：需求—测试—证据双向追踪 | Logs：append-only 事件流与 last_seq 补齐 |
 |---|---|
-| <img src="docs/assets/readme/traceability.png" alt="Traceability 屏：需求/测试/追踪边与双向断链" width="100%"/><br/><sub>需求 / 测试 / 追踪边与双向断链检查，支持 CSV 导出</sub> | <img src="docs/assets/readme/logs.png" alt="Logs 屏：事件序列、级别过滤与断线重连补齐" width="100%"/><br/><sub>append-only 事件流、级别过滤、断线重连按 `last_seq` 补齐</sub> |
+| <img src="docs/资源/readme/traceability.png" alt="Traceability 屏：需求/测试/追踪边与双向断链" width="100%"/><br/><sub>需求 / 测试 / 追踪边与双向断链检查，支持 CSV 导出</sub> | <img src="docs/资源/readme/logs.png" alt="Logs 屏：事件序列、级别过滤与断线重连补齐" width="100%"/><br/><sub>append-only 事件流、级别过滤、断线重连按 `last_seq` 补齐</sub> |
 
 <p align="center">
-  <img src="docs/assets/readme/command-palette.png" alt="⌘K 命令面板：快速切换屏幕与刷新当前 Run" width="72%"/>
+  <img src="docs/资源/readme/command-palette.png" alt="⌘K 命令面板：快速切换屏幕与刷新当前 Run" width="72%"/>
 </p>
 
 <p align="center"><sub>⌘K 命令面板：全局快捷切换屏幕与刷新投影</sub></p>
@@ -294,7 +294,7 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 
 | 维度 | 实测结果 | 边界 / 证据 |
 |---|---|---|
-| 锚点 demo `uart_apb` × SKY130A | DRC=0、Netgen LVS MATCH、STA 收敛、R2 双跑一致 | 核心流程（无 pad ring/full-chip 签核）；见 `docs/记录/验收报告/阶段1-v0.1.0-m0-2026-12-20.md` |
+| 锚点 demo `uart_apb` × SKY130A | DRC=0、Netgen LVS MATCH、STA 收敛、R2 双跑一致 | 核心流程（无 pad ring/full-chip 签核）；见 `docs/记录/验收报告/阶段-1-v0.1.0-m0-2026-12-20.md` |
 | RTL 覆盖率（阶段 7/8 证据） | line 92.59% / branch 90.0% / condition 92.86% / combined 91.36%（≥90% pass）；toggle 33.19%、FSM state 100% / transition 80% | `evidence/stage7/rtl-coverage/uart_apb.json`；toggle/FSM 缺口如实保留 |
 | 噪声阈值 T（≥11 等价变体） | Sky130A×uart_apb、Sky130A×spm、IHP×uart_apb 实测 T=[0,0] | IHP×spm 未标定（V9 IHP pairing `unevaluated`）；`evidence/m3/noise-profile.json`、`evidence/stage6/noise-profile-ihp_sg13g2.json` |
 | V1~V8 验收 | **8/8 pass**（阶段 8/9 证据） | V3/V4/V5/V7 沿用 M3/阶段 6 真实证据并在 v-checks 记录来源；`evidence/stage8/v-checks.json`、`evidence/stage9/v-checks.json` |
@@ -302,7 +302,7 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 | V10 社区目标 | 外部贡献者与 3 名外部试用者 0/3 未获得 + 原因（D21 补强非阻断） | `evidence/m4/v10-community.json`、`evidence/stage7/external-trials.json` |
 | UI / US-1 | Playwright 19 passed（E2E-1~10 + US-1 质量 + US-2~8）；ui-audit 16/16；首屏可交互 102ms、失败决策延迟 109ms（测试环境实测） | `evidence/stage9/e2e-report.json`、`evidence/stage9/ui-audit.json`、`evidence/stage9/ui-browser-metrics.json`；`axe-core` 未获得 |
 | 全流程真实跑通 | 真实 API（`deepseek-flash`）S0/S1 + 仿真 + RTL 覆盖率 + LibreLane Classic → GDS/证据 | `evidence/stage8/fullflow/evidence.json`；外部 API 非本地零外联（D20/D21） |
-| full-chip 签核 | **未通过/未收口**（详见下方） | `docs/记录/阶段10-L-7签核复测记录.md`、`evidence/stage10/` |
+| full-chip 签核 | **未通过/未收口**（详见下方） | `docs/记录/阶段记录/阶段-10-L-7签核复测记录.md`、`evidence/stage10/` |
 
 ### 已知问题与边界（发布声明必须保留）
 
@@ -325,7 +325,7 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 | `web/frontend/` | React 18 + strict TypeScript + Vite：9 核心屏 + 3 抽屉 + ⌘K；Playwright E2E |
 | `pdk_configs/` / `demo/` | SKY130A / IHP SG13G2 配置与 deck inventory；锚点 `uart_apb` 与第二 demo `spm`、芯片配置 |
 | `deploy/` | docker-compose / Dockerfile、seccomp、copyleft 源码获取台账、离线证据包 |
-| `docs/` | 需求转录、决策台账、设计方案、执行手册、状态、验收报告、RFC、贡献模板、社区材料、`docs/assets/readme/` 截图 |
+| `docs/` | 文档导航（`docs/README.md`）、需求转录、决策台账、设计方案、执行手册、状态、验收报告、提案、贡献模板、社区材料、`docs/资源/readme/` 截图 |
 | `tests/` | 契约 / 状态机 / Adapter / 沙箱 / 投影 / 噪声 / 覆盖率 / 文档头 / 审查门禁等 261 个测试 |
 
 ## 文档
@@ -338,14 +338,14 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 | 系统长什么样、为什么 | [`docs/设计方案.md`](docs/设计方案.md) |
 | 怎么干活、红线、DoD、验收模板 | [`docs/执行手册.md`](docs/执行手册.md) |
 | 结项总结与维护模式 | [`docs/记录/结项总结报告.md`](docs/记录/结项总结报告.md) · [`docs/记录/功能总览.md`](docs/记录/功能总览.md) |
-| 阶段验收报告与索引 | [`docs/记录/验收报告/README.md`](docs/记录/验收报告/README.md) · [`阶段 11 报告`](docs/记录/验收报告/阶段11-v1.0.0-2026-12-25.md) |
-| full-chip 复测与边界 | [`docs/记录/阶段10-L-7签核复测记录.md`](docs/记录/阶段10-L-7签核复测记录.md) |
+| 阶段验收报告与索引 | [`docs/记录/验收报告/README.md`](docs/记录/验收报告/README.md) · [`阶段 11 报告`](docs/记录/验收报告/阶段-11-v1.0.0-2026-12-25.md) |
+| full-chip 复测与边界 | [`docs/记录/阶段记录/阶段-10-L-7签核复测记录.md`](docs/记录/阶段记录/阶段-10-L-7签核复测记录.md) |
 | 可迁移原则 / 按时间事实 | [`docs/记录/经验固化.md`](docs/记录/经验固化.md) · [`docs/记录/开发日志.md`](docs/记录/开发日志.md) |
 | 每个 tag 交付了什么 | [`CHANGELOG.md`](CHANGELOG.md) |
 | 版本 ↔ tag | [`docs/文档维护日志.md`](docs/文档维护日志.md) |
-| 许可证 / 合规台账 | [`docs/licenses.md`](docs/licenses.md) · [`deploy/copyleft_sources.yaml`](deploy/copyleft_sources.yaml) |
+| 许可证 / 合规台账 | [`docs/许可证台账.md`](docs/许可证台账.md) · [`deploy/copyleft_sources.yaml`](deploy/copyleft_sources.yaml) |
 | 在仓库里干活守什么 | [`CODEBUDDY.md`](CODEBUDDY.md) |
-| 参与贡献 / RFC | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`docs/rfcs/`](docs/rfcs/README.md) |
+| 参与贡献 / RFC | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`docs/提案/`](docs/提案/README.md) |
 
 <details>
 <summary><b>常见问题（FAQ）</b></summary>
@@ -376,14 +376,14 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 
 - **问题反馈**：附环境信息（OS / Python / Node / Docker / PDK / provider）、复现命令、期望与实际结果；涉及运行数据请附 run_id 或错误摘要，勿粘贴密钥 / `.env` 值。
 - **提交 PR**：先读 [`CONTRIBUTING.md`](CONTRIBUTING.md)、[`CODEBUDDY.md`](CODEBUDDY.md) 与 [`docs/执行手册.md`](docs/执行手册.md) §4 红线；按路径显式 `git add`，一个 commit 一类改动；改文档须保留文档头八要素并同步维护日志。
-- **适合上手**：文档勘误、测试补充、新 adapter / PDK / demo（模板见 `docs/contribution-templates/`）、Agent 提示词改进（附 A/B 对比更佳）、UI 可读性与无障碍改进、噪声案例与错误模式库。
-- **架构 / 状态机 / Adapter 规范 / Agent 接口 / 噪声方法变更**：先走 [`docs/rfcs/`](docs/rfcs/README.md) 模板（动机、证据等级、兼容影响、验收脚本改动）。
+- **适合上手**：文档勘误、测试补充、新 adapter / PDK / demo（模板见 `docs/贡献模板/`）、Agent 提示词改进（附 A/B 对比更佳）、UI 可读性与无障碍改进、噪声案例与错误模式库。
+- **架构 / 状态机 / Adapter 规范 / Agent 接口 / 噪声方法变更**：先走 [`docs/提案/`](docs/提案/README.md) 模板（动机、证据等级、兼容影响、验收脚本改动）。
 - **红线**：不编造命令 / 版本 / 数字 / 指标；不伪造 DRC=0 / LVS MATCH / 签核结论；不删除失败记录 / 遗留项 / 测例；不降低阈值；不移动 / 重打已发布 tag；密钥不进仓库 / 日志 / 报告；不执行 `git clean -fd`。
 
 ---
 
 [Apache-2.0](LICENSE) · 项目本体 Apache-2.0；容器内 4 个 copyleft 承重件（OpenSTA、KLayout、iverilog、Verilator）以独立进程 / 容器调用构成聚合，`deploy/` 提供源码获取方式；PDK 不重分发（工程实践口径，非法律意见）。
 
-感谢 LibreLane、OpenROAD、OpenSTA、Yosys、KLayout、Magic、Netgen、Verilator、iverilog、SkyWater SKY130 PDK、IHP-Open-PDK，以及 FastAPI、React、Vite、TypeScript、Playwright、pytest 等开源项目；各组件遵循其各自许可证（详见 [`docs/licenses.md`](docs/licenses.md)）。
+感谢 LibreLane、OpenROAD、OpenSTA、Yosys、KLayout、Magic、Netgen、Verilator、iverilog、SkyWater SKY130 PDK、IHP-Open-PDK，以及 FastAPI、React、Vite、TypeScript、Playwright、pytest 等开源项目；各组件遵循其各自许可证（详见 [`docs/许可证台账.md`](docs/许可证台账.md)）。
 
 <p align="center"><sub>OpenSilicon Workstation · 证据优先 · 可复现 · 可审计</sub></p>

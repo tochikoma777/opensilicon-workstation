@@ -18,7 +18,12 @@ from ci.sbom import FOUR_FREES, build_compliance_matrix, build_sbom
 from orchestrator.contracts import ContractError
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_BUNDLE = next((ROOT / "evidence").glob("m0-pass-r1-*"))
+_sample_candidates = (
+    sorted((ROOT / "evidence").glob("m0-pass-r1-*"))
+    if (ROOT / "evidence").is_dir()
+    else []
+)
+SAMPLE_BUNDLE = _sample_candidates[0] if _sample_candidates else None
 
 
 def test_sbom_and_compliance_matrix_are_deterministic_and_exclude_e3():
@@ -48,8 +53,8 @@ def test_sbom_and_compliance_matrix_are_deterministic_and_exclude_e3():
 
 
 def test_offline_bundle_verify_pack_and_verify_package(tmp_path):
-    if not SAMPLE_BUNDLE.is_dir():
-        pytest.skip("no real M0 evidence bundle available")
+    if SAMPLE_BUNDLE is None or not SAMPLE_BUNDLE.is_dir():
+        pytest.skip("未获得 + 原因：缺少本地 M0 证据包（evidence/ 不入库）")
     report = verify_evidence_bundle(SAMPLE_BUNDLE)
     assert report["status"] == "pass", report["issues"]
     assert report["offline_ready"] is True
@@ -67,8 +72,8 @@ def test_offline_bundle_verify_pack_and_verify_package(tmp_path):
 
 
 def test_offline_bundle_detects_tamper_and_external_resource(tmp_path):
-    if not SAMPLE_BUNDLE.is_dir():
-        pytest.skip("no real M0 evidence bundle available")
+    if SAMPLE_BUNDLE is None or not SAMPLE_BUNDLE.is_dir():
+        pytest.skip("未获得 + 原因：缺少本地 M0 证据包（evidence/ 不入库）")
     copied = tmp_path / "bundle"
     shutil.copytree(SAMPLE_BUNDLE, copied)
     (copied / "index.html").write_text(
@@ -81,6 +86,22 @@ def test_offline_bundle_detects_tamper_and_external_resource(tmp_path):
     assert any("external network" in issue for issue in report["issues"])
     with pytest.raises(ContractError):
         build_offline_package(copied, tmp_path / "bad.zip")
+
+    tampered = tmp_path / "tampered"
+    shutil.copytree(SAMPLE_BUNDLE, tampered)
+    evidence = json.loads((tampered / "evidence.json").read_text(encoding="utf-8"))
+    evidence["run_id"] = "tampered-run"
+    evidence["claims"] = []
+    (tampered / "evidence.json").write_text(
+        json.dumps(evidence, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    tampered_report = verify_evidence_bundle(tampered)
+    assert tampered_report["status"] == "fail"
+    assert any(
+        "invalid" in issue or "inconsistent" in issue
+        for issue in tampered_report["issues"]
+    )
 
 
 def test_compose_file_is_valid_and_has_locked_worker_image(tmp_path):

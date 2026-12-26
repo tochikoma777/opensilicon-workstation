@@ -64,7 +64,7 @@ def evaluate_v10(*, profile: dict[str, Any] | None) -> dict[str, Any]:
             "status": "not_obtained",
             "reason": (
                 "未获得 + 原因：无 ≥3 名外部贡献者按 osw reproduce 复算记录"
-                "（当前无 git remote 与外部社区渠道，未编造贡献者/结果）"
+                "（当前无外部社区渠道/外部贡献记录，未编造贡献者/结果；origin 已配置）"
             ),
         },
         "second_demo_calibration": calibration
@@ -88,8 +88,8 @@ def run_m4_evidence(output_dir: Path = EVIDENCE_DIR) -> dict[str, Any]:
         "schema_version": "1.0",
         "kind": "demo_day",
         "generated_at": _utc_now(),
-        "materials": "docs/community/demo-day.md",
-        "feedback_ledger": "docs/community/feedback-ledger.md",
+        "materials": "docs/社区/演示日.md",
+        "feedback_ledger": "docs/社区/反馈台账.md",
         "commands": [
             "python -m ci.run_m4_evidence",
             "python -m ci.run_spm_3pdk --threads 2",
@@ -113,7 +113,7 @@ def run_m4_evidence(output_dir: Path = EVIDENCE_DIR) -> dict[str, Any]:
         "external_feedback": {
             "obtained": 0,
             "status": "not_obtained",
-            "reason": "未获得 + 原因：无外部试用者/贡献者记录（无 git remote 与社区渠道）",
+            "reason": "未获得 + 原因：无外部试用者/贡献者记录（无外部社区渠道，origin 已配置）",
         },
     }
     _write(output_dir / "demo-day.json", demo_day)
@@ -139,12 +139,12 @@ def run_m4_evidence(output_dir: Path = EVIDENCE_DIR) -> dict[str, Any]:
         "rfc_and_templates": {
             "rfcs": [
                 path.relative_to(ROOT).as_posix()
-                for path in sorted((ROOT / "docs/rfcs").glob("*.md"))
+                for path in sorted((ROOT / "docs/提案").glob("*.md"))
             ],
             "templates": [
                 path.relative_to(ROOT).as_posix()
                 for path in sorted(
-                    list((ROOT / "docs/contribution-templates").glob("*.md"))
+                    list((ROOT / "docs/贡献模板").glob("*.md"))
                     + [ROOT / ".github/PULL_REQUEST_TEMPLATE.md"]
                 )
                 if path.is_file()
@@ -158,9 +158,9 @@ def run_m4_evidence(output_dir: Path = EVIDENCE_DIR) -> dict[str, Any]:
             ],
         },
         "community_demo": {
-            "materials": "docs/community/demo-day.md",
-            "materials_present": (ROOT / "docs/community/demo-day.md").is_file(),
-            "feedback_ledger": "docs/community/feedback-ledger.md",
+            "materials": "docs/社区/演示日.md",
+            "materials_present": (ROOT / "docs/社区/演示日.md").is_file(),
+            "feedback_ledger": "docs/社区/反馈台账.md",
             "demo_day_evidence": _rel(output_dir / "demo-day.json"),
             "screenshots_status": "not_obtained",
             "screenshots_reason": "未获得 + 原因：社区演示日尚未实际举行，未采集截图",

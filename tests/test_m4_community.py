@@ -23,14 +23,14 @@ HEADER_FIELDS = [
 
 
 def test_rfc_and_contribution_templates_present_with_required_sections():
-    rfc = (ROOT / "docs/rfcs/0000-template.md").read_text(encoding="utf-8")
+    rfc = (ROOT / "docs/提案/0000-template.md").read_text(encoding="utf-8")
     for heading in ("## 1. 动机", "## 2. 证据等级", "## 4. 兼容影响", "## 5. 验收脚本改动"):
         assert heading in rfc
-    assert (ROOT / "docs/rfcs/README.md").is_file()
+    assert (ROOT / "docs/提案/README.md").is_file()
     pr = (ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
     assert "新 adapter" in pr and "新 PDK" in pr and "新 demo" in pr
     for name in ("new-adapter.md", "new-pdk.md", "new-demo.md"):
-        assert (ROOT / "docs/contribution-templates" / name).is_file()
+        assert (ROOT / "docs/贡献模板" / name).is_file()
 
 
 def test_english_docs_have_header_and_authoritative_pointer():

@@ -144,7 +144,7 @@ def build_sbom(
         "generated_at": generated_at or _utc_now(),
         "project": {
             "name": "OpenSilicon Workstation",
-            "version": "0.4.0-m3-candidate",
+            "version": "1.0.0",
             "license": "Apache-2.0",
         },
         "components": components,
@@ -207,8 +207,8 @@ def build_compliance_matrix(
         "four_kinds_of_free": FOUR_FREES,
         "m_level_admission": {
             "license_whitelist": license_report["status"] == "pass",
-            "compose_up_no_manual_build": "未获得 + 原因：OSW 应用镜像未发布，compose 自动 build 路径见 deploy/；需在具备镜像构建环境时实测",
-            "ci_independent_smoke_test": "deploy/compose smoke 入口 python -m ci.compose_smoke；远端 CI 未配置（无 git remote）",
+            "compose_up_no_manual_build": "compose 自动 build 路径见 deploy/；M3 阶段已实测 docker compose up -d osw 与 /health 200（记录见 docs/记录/验收报告/阶段-4-v0.4.0-m3-2026-12-22.md 与 evidence/m3/compose-smoke.json）",
+            "ci_independent_smoke_test": "deploy/compose smoke 入口 python -m ci.compose_smoke；PR CI 配置见 .github/workflows/pr-smoke.yml，远端 Actions 运行结果尚未观测（L-1）",
         },
         "boundary": "工程实践口径，非法律意见；发布前逐项核对固定 commit 的 LICENSE 原文与 copyleft 源码提供形式",
     }

@@ -29,7 +29,7 @@
 - `adapter.yaml`：`version_pin` / `image_digest` / `metric_schema` / `sandbox` / `exit_criteria`
 - parser 与 progress anchors：
 - 独立 smoke test：
-- 许可证与来源记录（`docs/licenses.md` / `deploy/copyleft_sources.yaml`）：
+- 许可证与来源记录（`docs/许可证台账.md` / `deploy/copyleft_sources.yaml`）：
 
 ### 新 PDK（`pdk_configs/<pdk>/` + `PDKAdapter`）
 

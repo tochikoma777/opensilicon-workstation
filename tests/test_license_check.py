@@ -62,7 +62,7 @@ def test_license_check_cli_json_exits_zero(capsys):
 
 
 def test_license_ledger_and_copyleft_sources_exist_and_are_registered():
-    licenses = (ROOT / "docs/licenses.md").read_text(encoding="utf-8")
+    licenses = (ROOT / "docs/许可证台账.md").read_text(encoding="utf-8")
     for field in (
         "**文件名**",
         "**当前版本**",
@@ -76,7 +76,7 @@ def test_license_ledger_and_copyleft_sources_exist_and_are_registered():
         assert field in licenses
     assert "8afc8346a57fe1ab7934ba5a6056ea8b43078e71" in licenses
     assert "sha256:167734dabec865e037755eb8af8d86970938c8e21e22e47eb99ac794cc13164e" in licenses
-    assert "docs/licenses.md" in (ROOT / "docs/文档维护日志.md").read_text(
+    assert "docs/许可证台账.md" in (ROOT / "docs/文档维护日志.md").read_text(
         encoding="utf-8"
     )
     sources = yaml.safe_load((ROOT / "deploy/copyleft_sources.yaml").read_text(encoding="utf-8"))

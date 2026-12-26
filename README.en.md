@@ -1,7 +1,7 @@
 # OpenSilicon Workstation (OSW)
 
 > **文件名**：README.en.md（固定，不带版本号）
-> **当前版本**：v0.1 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
+> **当前版本**：v0.2 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-26
 > **维护方**：Agent · **上游文档**：`README.md`（中文权威）
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：human install / run / contribute (English translation, no new conclusions)
@@ -52,7 +52,7 @@ Then read in order: `docs/状态.md` -> `docs/参考/原始需求.md` -> `docs/�
 - M0: `demo/uart_apb` x SKY130A two LibreLane 3.0.17 container runs; GDS/DRC=0/LVS MATCH/STA/geometry_digest produced (`evidence/m0-pass-r1-*`, `evidence/m0-pass-r2-*`).
 - M1: `evidence/m1/` run `m1-evidence-001` (14 events, input mapping, review pairing, agent projection, `spec_review.json`); provider=`fixture` is explicitly a non-LLM interface-test provider. Real local Ollama was unavailable; kepler-formal was not installed (report only, not hard acceptance).
 - M2: `evidence/m2/` run `m2-evidence-001` (78 events, FixLoop/controlled back-edge/NoiseSuppressed); fixture NoiseProfile is not a real T calibration; V3/V8 stay not_passed.
-- M3: `evidence/m3/` run `m3-evidence-002` (68 events; SBOM/compliance, offline verification, compose up, E2E-1~10 10/10, Traceability 101 edges, IHP full-chip pad+seal ring GDS, Sky130A 11-variant T=[0,0], V1~V8 5/8); see `docs/记录/验收报告/阶段4-v0.4.0-m3-2026-12-22.md`.
+- M3: `evidence/m3/` run `m3-evidence-002` (68 events; SBOM/compliance, offline verification, compose up, E2E-1~10 10/10, Traceability 101 edges, IHP full-chip pad+seal ring GDS, Sky130A 11-variant T=[0,0], V1~V8 5/8); see `docs/记录/验收报告/阶段-4-v0.4.0-m3-2026-12-22.md`.
 - M4 (in progress): `evidence/m4/spm-3pdk.json` honestly records V9 per-PDK results (SKY130A and IHP SG13G2 real pass; GF180MCU unavailable with reason); `evidence/m4/noise-profile-spm-sky130a.json` records second-demo calibration when obtained.
 
 ## Screens / visualization
@@ -69,7 +69,7 @@ Then read in order: `docs/状态.md` -> `docs/参考/原始需求.md` -> `docs/�
 | New demo | `demo/<name>/` (spec + reference RTL + testbench) | Low |
 | Noise cases / error pattern library | diagnostics knowledge base | Low |
 
-Unified adapter interface: `prepare(ctx) -> run() -> collect() -> metrics() -> evidence()`. Architecture/state machine/adapter spec/agent interface/noise method changes go through `docs/rfcs/` (template: motivation, evidence level, compatibility impact, acceptance-script changes). See `.github/PULL_REQUEST_TEMPLATE.md` and `docs/contribution-templates/`.
+Unified adapter interface: `prepare(ctx) -> run() -> collect() -> metrics() -> evidence()`. Architecture/state machine/adapter spec/agent interface/noise method changes go through `docs/提案/` (template: motivation, evidence level, compatibility impact, acceptance-script changes). See `.github/PULL_REQUEST_TEMPLATE.md` and `docs/贡献模板/`.
 
 ## Boundaries and non-goals
 

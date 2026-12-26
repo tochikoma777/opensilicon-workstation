@@ -12,7 +12,7 @@ import tempfile
 from typing import Any, Sequence
 import zipfile
 
-from orchestrator.contracts import ContractError, validate_self_contained_html
+from orchestrator.contracts import ContractError, validate_evidence, validate_self_contained_html, verify_bundle_files
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTERNAL_RESOURCE = re.compile(
@@ -49,6 +49,15 @@ def verify_evidence_bundle(bundle_dir: Path | str) -> dict[str, Any]:
             "offline_ready": False,
         }
     evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    manifest_path = bundle / "manifest.json"
+    is_evidence_bundle = manifest_path.is_file()
+    if is_evidence_bundle:
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            validate_evidence(evidence, manifest=manifest)
+            verify_bundle_files(bundle, evidence)
+        except (ContractError, OSError, json.JSONDecodeError) as exc:
+            issues.append(f"evidence bundle invalid: {exc}")
     sums_path = bundle / "SHA256SUMS"
     if not sums_path.is_file():
         issues.append("SHA256SUMS missing")
@@ -59,6 +68,12 @@ def verify_evidence_bundle(bundle_dir: Path | str) -> dict[str, Any]:
             parts = line.split()
             if len(parts) == 2:
                 listed[parts[1]] = parts[0]
+    required_listed = {"index.html"}
+    if not is_evidence_bundle:
+        required_listed.add("evidence.json")
+    for required_name in sorted(required_listed):
+        if required_name not in listed:
+            issues.append(f"SHA256SUMS missing required entry: {required_name}")
     for name in sorted(set(listed) | {"evidence.json", "SHA256SUMS"}):
         path = bundle / name
         if not path.is_file():
@@ -86,6 +101,32 @@ def verify_evidence_bundle(bundle_dir: Path | str) -> dict[str, Any]:
             issues.append(f"index.html not self-contained: {exc.message}")
         if EXTERNAL_RESOURCE.search(html):
             issues.append("index.html references external network resources")
+        if is_evidence_bundle:
+            # Semantic consistency against anchored HTML: catches tampering of
+            # fields (claims/run_id/etc.) that SHA256SUMS' core files do not cover.
+            claims = evidence.get("claims") if isinstance(evidence, dict) else None
+            if isinstance(claims, list):
+                html_claim_count = html.count('<article class="claim">')
+                if html_claim_count != len(claims):
+                    issues.append(
+                        "evidence.json claims count is inconsistent with index.html"
+                    )
+                for claim in claims:
+                    statement = claim.get("statement") if isinstance(claim, dict) else None
+                    if isinstance(statement, str) and statement:
+                        from html import escape
+
+                        if escape(statement) not in html:
+                            issues.append(
+                                "evidence.json claim statement is missing from index.html"
+                            )
+                            break
+            run_id = evidence.get("run_id") if isinstance(evidence, dict) else None
+            if isinstance(run_id, str) and run_id:
+                from html import escape
+
+                if f"<code>{escape(run_id)}</code>" not in html:
+                    issues.append("evidence.json run_id is inconsistent with index.html")
     else:
         issues.append("index.html missing")
     index_refs = (evidence.get("artifacts") or []) if isinstance(evidence, dict) else []
@@ -106,6 +147,8 @@ def verify_evidence_bundle(bundle_dir: Path | str) -> dict[str, Any]:
         "checks": checks,
         "issues": issues,
         "external_artifact_refs_not_packaged": missing_refs,
+        "artifacts_packaged": not missing_refs,
+        "packaging_scope": "summary_only_external_refs" if missing_refs else "self_contained",
         "html_self_contained": html_path.is_file() and not any("index.html" in item for item in issues),
         "offline_ready": not issues,
     }

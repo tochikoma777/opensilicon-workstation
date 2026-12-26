@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from ci.evidence import bundle_artifact_name, write_evidence_bundle
+from ci.offline_bundle import verify_evidence_bundle
 from orchestrator.contracts import (
     ContractError,
     validate_evidence,
@@ -78,6 +79,22 @@ def test_bundle_generation_is_self_contained_and_verifiable(tmp_path):
     document = json.loads((bundle_dir / "evidence.json").read_text(encoding="utf-8"))
     validate_evidence(document, manifest=manifest)
     verify_bundle_files(bundle_dir, document)
+    verified = verify_evidence_bundle(bundle_dir)
+    assert verified["status"] == "pass", verified["issues"]
+    tampered_document = deepcopy(document)
+    tampered_document["run_id"] = "tampered-run"
+    tampered_document["claims"] = []
+    (bundle_dir / "evidence.json").write_text(
+        json.dumps(tampered_document, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    tampered_report = verify_evidence_bundle(bundle_dir)
+    assert tampered_report["status"] == "fail"
+    assert any("invalid" in issue or "inconsistent" in issue for issue in tampered_report["issues"])
+    (bundle_dir / "evidence.json").write_text(
+        json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
     html = (bundle_dir / "index.html").read_text(encoding="utf-8")
     validate_self_contained_html(html)
     assert manifest["run_id"] in html

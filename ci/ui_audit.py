@@ -217,11 +217,35 @@ def _e2e_status(root: Path, e2e_report: dict[str, Any] | None) -> dict[str, Any]
     specs = sorted(specs_root.glob("**/*")) if specs_root.is_dir() else []
     spec_files = [path.relative_to(root).as_posix() for path in specs if path.is_file()]
     if e2e_report and e2e_report.get("status") == "pass":
+        scenarios = list(e2e_report.get("scenarios") or [])
+        us_run = list(e2e_report.get("us_scenarios_run") or [])
+        expected_e2e = {f"E2E-{index}" for index in range(1, 11)}
+        expected_us = set(US_SCENARIOS)
+        missing_e2e = sorted(expected_e2e - set(scenarios))
+        missing_us = sorted(expected_us - set(us_run))
+        has_metrics = isinstance(e2e_report.get("browser_metrics"), Mapping)
+        if missing_e2e or missing_us or not has_metrics:
+            reasons = []
+            if missing_e2e:
+                reasons.append("缺少 E2E 场景：" + ", ".join(missing_e2e))
+            if missing_us:
+                reasons.append("缺少 US 场景：" + ", ".join(missing_us))
+            if not has_metrics:
+                reasons.append("缺少 browser_metrics")
+            return {
+                "status": "fail",
+                "scenarios": scenarios,
+                "us_scenarios": us_run,
+                "us_scenarios_not_run": sorted(expected_us - set(us_run)),
+                "spec_files": spec_files,
+                "reason": "E2E 报告不完整：" + "；".join(reasons),
+                "report": e2e_report,
+            }
         return {
             "status": "pass",
-            "scenarios": e2e_report.get("scenarios") or E2E_SCENARIOS,
-            "us_scenarios": e2e_report.get("us_scenarios_run") or [],
-            "us_scenarios_not_run": e2e_report.get("us_scenarios_not_run") or [],
+            "scenarios": scenarios,
+            "us_scenarios": us_run,
+            "us_scenarios_not_run": sorted(expected_us - set(us_run)),
             "scenarios_covered": E2E_SCENARIOS + ["E2E-US1"],
             "spec_files": spec_files,
             "browser_metrics": e2e_report.get("browser_metrics"),
@@ -338,7 +362,9 @@ def run_ui_audit(
         elif number == 15:
             metrics = (e2e.get("browser_metrics") or {}) if isinstance(e2e, Mapping) else {}
             browser_a11y = metrics.get("a11y_custom_audit") if isinstance(metrics, Mapping) else None
-            browser_clean = not isinstance(browser_a11y, Mapping) or browser_a11y.get("issues") == []
+            browser_clean = (
+                isinstance(browser_a11y, Mapping) and browser_a11y.get("issues") == []
+            )
             status = (
                 "pass"
                 if a11y["status"] == "pass"
@@ -355,12 +381,19 @@ def run_ui_audit(
         else:
             us_run = set(e2e.get("us_scenarios") or []) if isinstance(e2e, Mapping) else set()
             us_expected = {f"US-{index}" for index in range(1, 9)}
+            e2e_expected = {f"E2E-{index}" for index in range(1, 11)}
             raw_report = e2e.get("report") if isinstance(e2e, Mapping) else None
             raw_us = raw_report.get("us_scenarios_run") if isinstance(raw_report, Mapping) else None
+            raw_e2e = raw_report.get("scenarios") if isinstance(raw_report, Mapping) else None
             if e2e["status"] != "pass":
                 status = "not_obtained"
                 evidence = e2e["reason"]
-            elif raw_us is None or us_expected.issubset(us_run):
+            elif (
+                isinstance(raw_us, list)
+                and isinstance(raw_e2e, list)
+                and us_expected.issubset(us_run)
+                and e2e_expected.issubset(set(raw_e2e))
+            ):
                 status = "pass"
                 evidence = (
                     "Playwright E2E-1~10 + E2E-US1 真实 UI 路径 + US-1~8 场景全绿；"
@@ -369,14 +402,22 @@ def run_ui_audit(
             else:
                 status = "partial"
                 evidence = (
-                    "E2E-1~10 通过；未跑 US 场景："
-                    + (", ".join(sorted(us_expected - us_run)) or e2e["reason"] or "unknown")
+                    "E2E 报告缺少完整场景集合："
+                    + ", ".join(sorted(us_expected - us_run) or e2e_expected - set(raw_e2e or []))
                 )
+        verification = (
+            "e2e"
+            if number in (4, 5, 14, 16)
+            else "mixed_e2e_static"
+            if number == 15
+            else "static_proxy"
+        )
         items.append(
             {
                 "id": number,
                 "title": title,
                 "status": status,
+                "verification": verification,
                 "evidence": evidence,
             }
         )
@@ -396,6 +437,7 @@ def run_ui_audit(
             "pass": passed,
             "partial": sum(1 for item in items if item["status"] == "partial"),
             "not_obtained": sum(1 for item in items if item["status"] == "not_obtained"),
+            "static_proxy": sum(1 for item in items if item["verification"] == "static_proxy"),
             "fully_green": passed == len(items),
         },
         "performance": {

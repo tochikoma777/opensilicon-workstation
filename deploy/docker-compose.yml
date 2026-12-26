@@ -2,7 +2,7 @@
 # `docker compose -f deploy/docker-compose.yml up` starts the UI/API without a manual build step.
 services:
   osw:
-    image: osw-web:0.4.0-m3
+    image: osw-web:1.0.0
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -22,8 +22,6 @@ services:
     environment:
       OSW_EVIDENCE_DIR: ${OSW_EVIDENCE_DIR:-/app/evidence}
       OSW_EVENTS_DB: ${OSW_EVENTS_DB:-/app/runs/events.sqlite3}
-      OSW_OFFLINE_MODE: "1"
-      OSW_PROFILE: production
     volumes:
       - ../runs:/app/runs
       - ../evidence:/app/evidence

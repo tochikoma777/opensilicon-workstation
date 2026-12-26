@@ -1,7 +1,7 @@
 # Contributing Guide
 
 > **文件名**：CONTRIBUTING.en.md（固定，不带版本号）
-> **当前版本**：v0.1 · **对应 tag**：`v0.5.0-m4` · **生成日期**：2026-12-22
+> **当前版本**：v0.2 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-26
 > **维护方**：Agent · **上游文档**：`CONTRIBUTING.md`（中文权威）
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：how to contribute / submission rules (English translation, no new conclusions)
@@ -12,7 +12,7 @@
 - Toolchain: 100% free/open source; project itself Apache-2.0.
 - Local dependencies: Python 3.13 + `requirements.lock.txt`; Node 18+ for frontend build; Docker; locked Sky130A PDK (`python -m ci.fetch_pdk --pdk-root pdk`).
 - LLM is optional; local open weights + vLLM/Ollama is the zero-cost/zero-egress path; commercial APIs are user-paid and must disclose data destination; secrets are read only from environment variables and never committed or logged.
-- Version locks: LibreLane image `sha256:167734...`, PDK volare `8afc834...`; see `docs/licenses.md`.
+- Version locks: LibreLane image `sha256:167734...`, PDK volare `8afc834...`; see `docs/许可证台账.md`.
 
 ## Run and test
 
@@ -39,7 +39,7 @@ See `README.md` / `README.en.md` for the full command list.
 - One commit per class of change; explicit `git add <path>` (no `git add -A`); never `git clean -fd`; archived cards move via `git mv` to `tmp/`, never delete.
 - Tags only by owner-triggered `/end` on code milestones; pure documentation refreshes do not tag; published tags are never moved or re-tagged.
 - Code/config/CLI output/field names in English; explanatory docs in Chinese; doc filenames have no version suffix, version lives in doc header.
-- Architecture/state machine/adapter spec/agent interface/noise method changes go through `docs/rfcs/` with motivation, evidence level, compatibility impact and acceptance-script changes.
+- Architecture/state machine/adapter spec/agent interface/noise method changes go through `docs/提案/` with motivation, evidence level, compatibility impact and acceptance-script changes.
 
 ## Contribution paths
 
@@ -51,4 +51,4 @@ See `README.md` / `README.en.md` for the full command list.
 | New demo | `demo/<name>/` (spec + RTL + testbench) | Low |
 | UI translation / noise cases | docs and knowledge base | Low |
 
-Templates: `.github/PULL_REQUEST_TEMPLATE.md`, `docs/contribution-templates/{new-adapter,new-pdk,new-demo}.md`, `docs/rfcs/0000-template.md`. All contributions must be honest: never fabricate results, external users, or approvals.
+Templates: `.github/PULL_REQUEST_TEMPLATE.md`, `docs/贡献模板/{new-adapter,new-pdk,new-demo}.md`, `docs/提案/0000-template.md`. All contributions must be honest: never fabricate results, external users, or approvals.

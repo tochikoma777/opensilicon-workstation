@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -22,6 +23,10 @@ ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "web/frontend"
 E2E_DIR = FRONTEND / "e2e"
 DEFAULT_PORT = 8011
+EXPECTED_E2E = [f"E2E-{index}" for index in range(1, 11)]
+EXPECTED_US = [f"US-{index}" for index in range(1, 9)]
+EXTRA_E2E = ["E2E-US1"]
+PASS_MARKER = re.compile(r"[✓✔]\s+\d+\s+\[[^\]]+\]\s+›")
 
 
 def _utc_now() -> str:
@@ -30,6 +35,29 @@ def _utc_now() -> str:
         .isoformat(timespec="seconds")
         .replace("+00:00", "Z")
     )
+
+
+def _playwright_passed_titles(stdout: str) -> list[str]:
+    """Extract passed test titles from Playwright's default line reporter output."""
+    titles: list[str] = []
+    for line in stdout.splitlines():
+        if not PASS_MARKER.search(line):
+            continue
+        title = line.split("›")[-1].strip()
+        title = re.sub(r"\s+\([^()]*\)\s*$", "", title).strip()
+        if title:
+            titles.append(title)
+    return titles
+
+
+def _scenario_ids(titles: Sequence[str], expected: Sequence[str]) -> list[str]:
+    text = "\n".join(titles)
+    found = []
+    for scenario in expected:
+        pattern = rf"(?<![A-Za-z0-9]){re.escape(scenario)}(?![0-9])"
+        if re.search(pattern, text):
+            found.append(scenario)
+    return found
 
 
 def _find_node() -> tuple[str | None, str]:
@@ -287,10 +315,23 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
         report["returncode"] = completed.returncode
         report["stdout_tail"] = completed.stdout[-3000:]
         report["stderr_tail"] = completed.stderr[-1500:]
-        report["status"] = "pass" if completed.returncode == 0 else "fail"
-        report["extra_scenarios"] = ["E2E-US1"]
-        report["us_scenarios_run"] = [f"US-{index}" for index in range(1, 9)]
-        report["us_scenarios_not_run"] = []
+        passed_titles = _playwright_passed_titles(completed.stdout or "")
+        e2e_run = _scenario_ids(passed_titles, EXPECTED_E2E)
+        us_run = _scenario_ids(passed_titles, EXPECTED_US)
+        extra_run = _scenario_ids(passed_titles, EXTRA_E2E)
+        missing_e2e = [item for item in EXPECTED_E2E + EXTRA_E2E if item not in e2e_run + extra_run]
+        missing_us = [item for item in EXPECTED_US if item not in us_run]
+        report["scenarios"] = e2e_run
+        report["extra_scenarios"] = extra_run
+        report["us_scenarios_run"] = us_run
+        report["us_scenarios_not_run"] = missing_us
+        report["scenario_count"] = len(passed_titles)
+        report["missing_scenarios"] = missing_e2e + missing_us
+        report["status"] = (
+            "pass"
+            if completed.returncode == 0 and not missing_e2e and not missing_us
+            else "fail"
+        )
         report["boundary"] = (
             "Playwright + 真实后端 + 构建后前端；不靠隐藏后门；"
             "US-1 走真实 UI 路径，阶段执行使用显式标注 ui-fixture（非 EDA/LLM 签核）；"
@@ -303,6 +344,11 @@ def run_e2e(*, output: Path | None = None, port: int = DEFAULT_PORT) -> dict[str
                 report["browser_metrics"] = None
         if completed.returncode != 0:
             report["reason"] = "Playwright E2E 用例失败"
+        elif report["status"] != "pass":
+            report["reason"] = (
+                "Playwright 返回 0 但缺少预期场景："
+                + ", ".join(missing_e2e + missing_us)
+            )
         return report
     finally:
         server.terminate()

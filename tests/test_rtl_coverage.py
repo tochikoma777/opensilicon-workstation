@@ -69,13 +69,36 @@ def test_parse_fsm_output_and_inject_monitor():
 def test_rtl_coverage_evidence_shape_and_v1_integration(tmp_path):
     from ci.v_checks import evaluate_v_checks
 
+    # Build a minimal M0 bundle in tmp_path so the test does not depend on
+    # ignored local evidence/ from a developer workspace.
+    bundle = tmp_path / "evidence" / "m0-pass-r1-fixture"
+    bundle.mkdir(parents=True)
+    (bundle / "evidence.json").write_text(
+        json.dumps(
+            {
+                "gds": {"pad_ring": False, "seal_ring": False},
+                "drc": {"magic": 0, "klayout": 0, "antenna": 0},
+                "lvs": {"netgen": "MATCH", "klayout": "not_enabled"},
+                "sta": {"met": True},
+                "xor": {"design__xor_difference__count": 0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (bundle / "metrics.json").write_text("{}", encoding="utf-8")
+    adapter_dir = tmp_path / "adapters" / "librelane"
+    adapter_dir.mkdir(parents=True)
+    (adapter_dir / "adapter.yaml").write_text("sandbox:\n  seccomp_profile: x\n", encoding="utf-8")
+    evidence_dir = tmp_path / "evidence" / "stage-test"
+
     # Missing RTL coverage must not fall back to Python coverage.
-    report = evaluate_v_checks(Path(__file__).resolve().parents[1], evidence_dir=tmp_path)
+    report = evaluate_v_checks(tmp_path, evidence_dir=evidence_dir)
     v1 = report["checks"]["V1"]
     assert v1["status"] == "not_passed"
+    assert any("覆盖率" in reason for reason in v1["reasons"])
 
-    coverage_dir = tmp_path / "rtl-coverage"
-    coverage_dir.mkdir()
+    coverage_dir = evidence_dir / "rtl-coverage"
+    coverage_dir.mkdir(parents=True)
     (coverage_dir / "uart_apb.json").write_text(
         json.dumps(
             {
@@ -101,9 +124,7 @@ def test_rtl_coverage_evidence_shape_and_v1_integration(tmp_path):
         encoding="utf-8",
     )
     # Even with passing coverage, V1 still requires KLayout LVS/pad ring; no coverage reason.
-    report = evaluate_v_checks(
-        Path(__file__).resolve().parents[1], evidence_dir=tmp_path
-    )
+    report = evaluate_v_checks(tmp_path, evidence_dir=evidence_dir)
     v1 = report["checks"]["V1"]
     assert v1["evidence"]["coverage"]["line_condition_percent"] == 92.0
     assert not any("覆盖率" in reason for reason in v1["reasons"])

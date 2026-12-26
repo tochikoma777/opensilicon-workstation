@@ -174,7 +174,10 @@ def test_gate_mechanism_documented():
 
 def test_t0_general_layer_is_project_free():
     """T0 通用层不得出现项目特定档位名 / OSW 项目名。"""
-    t0 = read("从0到1开发流程与规范.md")
+    t0_path = ROOT / "从0到1开发流程与规范.md"
+    if not t0_path.is_file():
+        pytest.skip("未获得 + 原因：本地只读流程文档不入库")
+    t0 = t0_path.read_text(encoding="utf-8")
     gate_section = t0.split("### 4.9 阶段 0 定稿审查门禁")[1].split("\n### ")[0]
     for term in ["flash", "OpenSilicon", "OSW", "uart_apb", "SKY130"]:
         assert term.lower() not in gate_section.lower(), f"T0 §4.9 混入项目特定内容: {term}"

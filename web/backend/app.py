@@ -52,7 +52,7 @@ def create_app(
     tile_renderer: Any = None,
     workspace_dir: Path | str | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="OpenSilicon Workstation", version="0.4.0-m3")
+    app = FastAPI(title="OpenSilicon Workstation", version="1.0.0")
     app.state.db_path = str(db_path)
     app.state.evidence_dir = str(evidence_dir)
     app.state.tile_renderer = tile_renderer
@@ -437,4 +437,5 @@ app = create_app(
     os.environ.get("OSW_EVENTS_DB", "runs/events.sqlite3"),
     evidence_dir=os.environ.get("OSW_EVIDENCE_DIR", "evidence/exports"),
     tile_renderer=None,
+    workspace_dir=os.environ.get("OSW_UI_WORKSPACE"),
 )

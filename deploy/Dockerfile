@@ -24,7 +24,5 @@ COPY deploy ./deploy
 COPY --from=frontend /frontend/dist ./web/frontend/dist
 ENV PYTHONPATH=/app
 ENV OSW_EVIDENCE_DIR=/app/evidence
-ENV OSW_OFFLINE_MODE=1
-ENV OSW_PROFILE=production
 EXPOSE 8000
 CMD ["uvicorn", "web.backend.app:app", "--host", "0.0.0.0", "--port", "8000"]

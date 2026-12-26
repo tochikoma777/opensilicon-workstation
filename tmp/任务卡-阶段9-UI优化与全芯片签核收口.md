@@ -10,7 +10,7 @@
 
 - `docs/状态.md` §2 当前阶段与下一步、§7 空态登记、§8 遗留项与阻塞项台账（L-4 / L-7 / M3-2 / B-2 / M4-2 / Q-2）
 - `docs/文档维护日志.md` §1 登记表、§3 待刷新项
-- 阶段 8 验收报告 `docs/记录/验收报告/阶段8-—-2026-12-24.md`（八段；确认 pad ring/第二 LVS/全流程与 fullchip 跳过边界、阶段 8 报告与索引）
+- 阶段 8 验收报告 `docs/记录/验收报告/阶段-8-无tag-2026-12-24.md`（八段；确认 pad ring/第二 LVS/全流程与 fullchip 跳过边界、阶段 8 报告与索引）
 - `docs/决策台账.md`「当前有效决策速览」与 D3 / D4 / D5 / D9 / D16 / D18 / D19 / D20 / D21 / D22
 - `docs/设计方案.md` §6 可视化数据契约 / §7 模块地图 / §8 外部依赖与版本锁 / §10 里程碑
 - `docs/执行手册.md` §3 冲突处理 / §4 红线 / §5 DoD 口径 / §6 验收模板 / §7 任务卡骨架
@@ -30,14 +30,14 @@
 
 ## 2. 任务清单（可勾选）
 
-- [x] 前提验证（仅 full-chip 未覆盖签核项）：在锁定容器/PDK 下逐项有边界小样验证阶段 8 被跳过的 full-chip 签核步骤（filler/density、Magic/KLayout DRC、antenna、full-chip Netgen/KLayout LVS、Magic streamout/XOR、seal ring 可行性），记录每项命令、耗时、真实输出/失败原因与止损点；超时或客观不可达立即停止并登记「未获得 + 原因」与再评估信号；不得重跑 M0 核心流程冒充 full-chip 签核，不得用核心版图冒充 pad ring 版图（已完成：`evidence/stage9/fullchip-premise.json`、`docs/记录/阶段9-全芯片签核前提验证记录.md`）
-- [x] 全芯片签核收口：对 Sky130A pad ring full-chip 执行可运行签核项并保存真实报告/证据（不得把跳过/超时写成通过）；不可达或失败项整理边界清单交负责人书面裁决（接受边界继续发布评估，或保持阻塞），禁止伪造 MATCH/DRC=0/签核结论（进度：可运行项与边界清单已落盘并交负责人；负责人 D23 选择保持阻塞继续 UI 端到端；本项签核结论仍未收口，不假设通过；可运行项真实报告见 `evidence/stage9/fullchip-premise.json`、边界记录见 `docs/记录/阶段9-全芯片签核前提验证记录.md`）
-- [x] UI 范围与验收标准：按 L-4/US-1 明确 UI 专项范围与可判定验收标准（Run 创建/启动/审批/执行触发 API 与 UI 交互、真实 US-1 路径 E2E、axe 无障碍、键盘全路径、首帧/决策延迟等），落盘并与负责人确认（可并入 `docs/质量检查清单.md`）（已落盘：`docs/记录/阶段9-UI优化范围与验收标准.md`；负责人 D23 指示继续 UI 端到端）
+- [x] 前提验证（仅 full-chip 未覆盖签核项）：在锁定容器/PDK 下逐项有边界小样验证阶段 8 被跳过的 full-chip 签核步骤（filler/density、Magic/KLayout DRC、antenna、full-chip Netgen/KLayout LVS、Magic streamout/XOR、seal ring 可行性），记录每项命令、耗时、真实输出/失败原因与止损点；超时或客观不可达立即停止并登记「未获得 + 原因」与再评估信号；不得重跑 M0 核心流程冒充 full-chip 签核，不得用核心版图冒充 pad ring 版图（已完成：`evidence/stage9/fullchip-premise.json`、`docs/记录/阶段记录/阶段-9-全芯片签核前提验证记录.md`）
+- [x] 全芯片签核收口：对 Sky130A pad ring full-chip 执行可运行签核项并保存真实报告/证据（不得把跳过/超时写成通过）；不可达或失败项整理边界清单交负责人书面裁决（接受边界继续发布评估，或保持阻塞），禁止伪造 MATCH/DRC=0/签核结论（进度：可运行项与边界清单已落盘并交负责人；负责人 D23 选择保持阻塞继续 UI 端到端；本项签核结论仍未收口，不假设通过；可运行项真实报告见 `evidence/stage9/fullchip-premise.json`、边界记录见 `docs/记录/阶段记录/阶段-9-全芯片签核前提验证记录.md`）
+- [x] UI 范围与验收标准：按 L-4/US-1 明确 UI 专项范围与可判定验收标准（Run 创建/启动/审批/执行触发 API 与 UI 交互、真实 US-1 路径 E2E、axe 无障碍、键盘全路径、首帧/决策延迟等），落盘并与负责人确认（可并入 `docs/质量检查清单.md`）（已落盘：`docs/记录/阶段记录/阶段-9-UI优化范围与验收标准.md`；负责人 D23 指示继续 UI 端到端）
 - [x] UI 优化实现：补齐后端执行/创建 API 与前端交互（真实 US-1 路径、核心屏/抽屉/⌘K 体验与决策延迟），保持 `npm --prefix web/frontend run build`（含 `tsc --noEmit`）通过；不降级证据链、不绕过沙箱/审批/噪声纪律（已完成：`web/backend/execution.py`、`RunCreateDialog.tsx`、App/Flow/Review 交互；build 通过）
 - [x] UI 验证与 V5：扩展 Playwright 覆盖真实 US-1 路径（不再仅可见性断言），运行 `ci.run_e2e` 与 `ci.ui_audit`，按验收标准实测 axe/键盘/首帧等并保存真实证据；重跑 `ci.v_checks` 使 V5 保持/转 pass（或如实列出未达）（已完成：19 Playwright passed、ui-audit 16/16、V1~V8 8/8；axe-core 未获得边界记录于 ui-audit/报告）
 - [x] 回归与门禁：保持 M0~M4 与阶段 6/7/8 全套测试通过，三契约/13 态/噪声纪律/安全边界不回归；`python -m pytest tests/ -q`、`python -m pytest tests/test_stage_review_gate.py -q`、`python tests/smoke_bootstrap.py`、`license-check` 全绿（已完成：261 passed、门禁 87 passed、smoke 24/24、license-check pass、build 通过）
 - [x] v1.0 发布评估：按 D22 输出发布建议（UI 优化达验收标准 + 全芯片签核有真实结果或负责人书面接受边界），列出遗留项与边界；`v1.0.0` tag 由负责人决定，Agent 不自行打 tag；若不满足则如实报告未达项、原因与再评估信号（已完成：UI 达标但 L-7 按 D23 阻塞，建议不发布 `v1.0.0`）
-- [x] 八段验收报告在会话输出并归档到 `docs/记录/验收报告/`、更新索引与文档；完成后停下，不自行进入结项/下一阶段（已完成：报告 `docs/记录/验收报告/阶段9-—-2026-12-24.md` 已归档并更新索引）
+- [x] 八段验收报告在会话输出并归档到 `docs/记录/验收报告/`、更新索引与文档；完成后停下，不自行进入结项/下一阶段（已完成：报告 `docs/记录/验收报告/阶段-9-无tag-2026-12-24.md` 已归档并更新索引）
 - [x] 阶段收尾由负责人 `/end` 执行；本卡不自行拟定阶段 tag，若负责人要求阶段 tag 按 D16 规则另行拍板
 
 ## 3. 红线（本阶段特有的禁止项）
