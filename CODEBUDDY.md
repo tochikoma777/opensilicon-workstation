@@ -17,6 +17,8 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 
 > 约定：未显式写 `.venv/` 的命令假定已激活 `.venv`（或使用系统 Python 3.11+）；依赖安装统一用 `python -m pip`。
 
+> **日常开发最小集**：安装锁定依赖 `python -m pip install --constraint requirements.lock.txt -e '.[test]'` → 全量测试 `python -m pytest tests/ -q` → 单文件 `python -m pytest tests/test_doc_headers.py -q` / 单用例 `python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q` → 前端构建兼类型检查 `npm --prefix web/frontend run build` → 门禁 `python -m pytest tests/test_stage_review_gate.py -q` + `python tests/smoke_bootstrap.py`。其余为按阶段/证据按需执行的命令；前端无独立 lint 脚本。
+
 | 目的 | 命令 |
 |---|---|
 | 恢复状态并开工 | `/start` |
@@ -77,7 +79,7 @@ This file provides guidance to CodeBuddy Code when working with code in this rep
 
 ## 1. 这个仓库是什么
 
-- 当前进度与里程碑以 `docs/状态.md` §2 为准（最新阶段 tag 为 `v0.5.0-m4`；阶段 10/11 无阶段 tag；`v1.0.0` 正式发布 tag 已于 2026-12-25 追加（D26，指向 `ba590a7...`）；阶段 11 已由负责人 `/end` 收尾（D27），进入受控维护模式，现行任务卡为挂起的 `docs/任务卡/任务卡-阶段12-维护.md`；结项总结见 `docs/记录/结项总结报告.md`）。阶段历史、验收报告与证据索引见 `docs/状态.md`、`docs/记录/验收报告/README.md`、`evidence/`，不再在此重复。
+- 当前进度与里程碑以 `docs/状态.md` §2 为准（最新阶段 tag 为 `v0.5.0-m4`；阶段 10/11 无阶段 tag；`v1.0.0` 正式发布 tag 已于 2026-12-25 追加（D26，指向 `ba590a7...`）；阶段 11 已由负责人 `/end` 收尾（D27），进入受控维护模式，现行任务卡为挂起的 `docs/任务卡/任务卡-阶段12-维护.md`；结项总结见 `docs/记录/结项总结报告.md`；最近维护批次报告见 `docs/记录/验收报告/阶段-12-维护-2026-12-26-审查修复与文档整理.md`）。阶段历史、验收报告与证据索引见 `docs/状态.md`、`docs/记录/验收报告/README.md`、`evidence/`，不再在此重复。
 - 各阶段实现与测试职责见 §4.1 / §4.2；`.env` 与密钥纪律见 §4.3。
 
 OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源 LLM 的人机协同数字芯片开发工作站；输入功能需求，产出开源 PDK 上 DRC/LVS 干净、时序收敛、带 IO pad ring 的完整 GDSII；全流程状态、日志、审查、迭代、证据与交互在 Web UI 完成。
@@ -224,6 +226,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `docs/决策台账.md` | 为什么这么定、代价、推翻判据 | Agent |
 | `docs/设计方案.md` | 系统长什么样、为什么 | Agent |
 | `docs/执行手册.md` | 流程、红线、DoD、八段验收、任务卡骨架 | Agent |
+| `docs/README.md` | 文档目录总览与命名约定 | Agent |
 | `docs/文档维护日志.md` | 版本 ↔ tag | Agent |
 | `docs/状态.md` | 现在到哪、下一步、去哪找 | Agent |
 | `docs/任务卡/` | 这一阶段做什么、做到什么算完 | Agent（收尾时写下一张） |
@@ -241,8 +244,8 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 ## 7. 空态登记
 
 - `—` 空态清单以 `docs/状态.md` §7 为准；当前主要缺口：IHP×spm T 未标定、成本账单、V10 外部贡献者/试用者记录、GF180MCU PDK、full-chip DRC/LVS/天线/密度签核（D25 负责人书面接受边界，D22 门槛满足；full-chip 签核未通过事实保留；`v1.0.0` tag 已于 2026-12-25 追加（D26），不宣称签核通过）。
-- 当前测试基线 257 passed（核对日 2026-12-25）；各测试文件职责见 §4.2；PR/每日 CI 说明见 §0 注。
-- 维护模式边界见 `docs/状态.md` §2 与 `docs/记录/结项总结报告.md`；现行任务卡 `docs/任务卡/任务卡-阶段12-维护.md` 挂起，无负责人点名范围不得执行。
+- 当前测试基线 257 passed（核对日 2026-12-26，维护批次 `56811b7` 后复测）；各测试文件职责见 §4.2；PR/每日 CI 说明见 §0 注。
+- 维护模式边界见 `docs/状态.md` §2 与 `docs/记录/结项总结报告.md`；最近维护批次报告为 `docs/记录/验收报告/阶段-12-维护-2026-12-26-审查修复与文档整理.md`（F1~F5 修复与文档整理）；现行任务卡 `docs/任务卡/任务卡-阶段12-维护.md` 挂起，无负责人点名范围不得执行。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。
 
 ## 8. 易错点（不要做）
