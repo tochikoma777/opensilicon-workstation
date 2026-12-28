@@ -56,7 +56,7 @@ OSW (OpenSilicon Workstation) compresses "natural-language functional requiremen
 | Dare not run LLM-generated RTL/scripts directly | LLM output is treated as untrusted: restricted container sandbox, seccomp, path/command/env allowlists, JSON Schema validation, tool boundary and high-risk HITL gates |
 | UI is an "auxiliary page" | UI is a core highlight: 9 core screens + 3 drawers + Cmd-K; the sole core KPI is **decision latency** (how long after a failure until you know what happened, why, and where to click next) |
 
-**Current status**: `v1.0.0` (2026-12-25, annotated tag `0b9e944...` pointing to code commit `ba590a7...`); V1~V8 8/8 pass (stage 8/9 evidence); closure finished (D27), now in controlled maintenance mode with the maintenance card suspended. See [`docs/状态.md`](docs/状态.md) and [`docs/记录/结项总结报告.md`](docs/记录/结项总结报告.md). Regression baseline: 262 passed · gate and doc headers 88 passed · smoke 24/24 · license-check pass · frontend build pass.
+**Current status**: `v1.0.0` (2026-12-25, annotated tag `0b9e944...` pointing to code commit `ba590a7...`); V1~V8 8/8 pass (stage 8/9 evidence); closure finished (D27); the owner authorized reopening L-7 full-chip signoff on 2026-12-28 (D28), current task card is stage 13 `docs/任务卡/任务卡-阶段13-全芯片签核收口.md` (pending), and the maintenance card remains suspended; full-chip signoff not-passed fact is retained and no signoff pass is claimed. See [`docs/状态.md`](docs/状态.md) and [`docs/记录/结项总结报告.md`](docs/记录/结项总结报告.md). Regression baseline: 262 passed · gate and doc headers 88 passed · smoke 24/24 · license-check pass · frontend build pass.
 
 ## Core capabilities
 
@@ -195,7 +195,7 @@ python -m pytest tests/test_stage_review_gate.py -q
 | Restore state and start work | `/start` |
 | Stage closeout | `/end` |
 
-`/start` reads `docs/状态.md` → `CODEBUDDY.md` → current task card (only sections named in card §0), restates them and starts work; `/end` is the sole closeout entry: rerun verification → create/check tag → refresh docs → archive task card → output an eight-section acceptance report. **After closure, controlled maintenance mode applies**: maintenance card `docs/任务卡/任务卡-阶段12-维护.md` is suspended; only reproduced defects, document factual inconsistencies, and security/credential risks are handled.
+`/start` reads `docs/状态.md` → `CODEBUDDY.md` → current task card (only sections named in card §0), restates them and starts work; `/end` is the sole closeout entry: rerun verification → create/check tag → refresh docs → archive task card → output an eight-section acceptance report. The current task card is stage 13 `docs/任务卡/任务卡-阶段13-全芯片签核收口.md` (L-7 reopened under D28); maintenance card `docs/任务卡/任务卡-阶段12-维护.md` remains suspended and only handles reproduced defects, document factual inconsistencies, and security/credential risks.
 
 ### 2) Real-environment self-proving and reproduction (M0/M3/M4)
 
