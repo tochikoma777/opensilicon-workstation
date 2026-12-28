@@ -3,19 +3,20 @@
 This file provides guidance to CodeBuddy Code when working with code in this repository.
 
 > **文件名**：CODEBUDDY.md（固定，不带版本号）
-> **当前版本**：v0.36 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-26
+> **当前版本**：v0.37 · **对应 tag**：`v1.0.0` · **生成日期**：2026-12-27
 > **维护方**：Agent · **上游文档**：`docs/执行手册.md` · `docs/设计方案.md`
 > **标注约定**：已定 · 待实测 · 已否决 · `—` 空态
 > **本文档唯一回答的问题**：在这个仓库里干活要守什么
 
 > **新会话开工**：先读 `docs/状态.md`，用 `/start` 恢复、`/end` 收尾；无当前阶段任务卡或负责人授权不得自行进入下一阶段（阶段 11 已由负责人 `/end` 收尾（D27，进入受控维护模式）；`v1.0.0` 正式发布 tag 已于 2026-12-25 追加（D26，指向代码提交 `ba590a7...`）；现行任务卡为挂起的 `docs/任务卡/任务卡-阶段12-维护.md`，维护模式仅处理已复现缺陷 / 文档事实不一致 / 安全与凭据风险，新功能或重开开发须负责人明确授权），不得移动/重打已发布 tag 或自行重开开发；full-chip 签核未通过事实保留（D25 书面接受边界，不宣称签核通过）。
 
-> **五分钟上手**：`docs/状态.md` §2（现在到哪、下一步）→ `docs/设计方案.md` §2/§3（L0~L5 架构与三契约）→ `docs/执行手册.md` §4/§5（红线与收尾）→ 本文 §0（常用命令）、§4（模块地图与「改哪跑什么」）、§8（易错点）。
+> **五分钟上手**：`docs/状态.md` §2（现在到哪、下一步）→ `docs/设计方案.md` §2/§3/§4（L0~L5 架构、三契约与数据流）→ `docs/执行手册.md` §4/§5（红线与收尾）→ 本文 §0（常用命令）、§1（跨文件调用链）、§4（模块地图与「改哪跑什么」）、§8（易错点）。
 > **语言约定**：`docs/`、`README.md`、`CONTRIBUTING.md` 的中文正文为权威；`README.en.md` / `CONTRIBUTING.en.md` 仅为翻译版，不产生新结论。
 
 ## 0. 常用命令
 
-> 约定：未显式写 `.venv/` 的命令假定已激活 `.venv`（或使用系统 Python 3.11+）；依赖安装统一用 `python -m pip`。
+> 约定：未显式写 `.venv/` 的命令假定已激活 `.venv`（或使用系统 Python 3.11+）；依赖安装统一用 `python -m pip`。从零建环境：`python3.11 -m venv .venv` → `python -m pip install --constraint requirements.lock.txt -e '.[test]'`。
+> 环境分级：纯测试、文档校验、UI fixture 演示与部分证据判定无需 Docker；真实 EDA / LibreLane / 全芯片 / 噪声标定 / RTL 覆盖率命令需 Docker 与锁定 PDK（`python -m ci.fetch_pdk --pdk-root pdk`），真实 LLM 评测需 `.env` 显式注入（见 §4.3）。
 
 > **日常开发最小集**：安装锁定依赖 `python -m pip install --constraint requirements.lock.txt -e '.[test]'` → 全量测试 `python -m pytest tests/ -q` → 单文件 `python -m pytest tests/test_doc_headers.py -q` / 单用例 `python -m pytest tests/test_doc_headers.py::test_command_boundaries_not_deleted -q` → 前端构建兼类型检查 `npm --prefix web/frontend run build` → 门禁 `python -m pytest tests/test_stage_review_gate.py -q` + `python tests/smoke_bootstrap.py`。其余为按阶段/证据按需执行的命令；前端无独立 lint 脚本。
 
@@ -90,11 +91,14 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 
 运行主链路：需求/RTL → S0~S15 静态 DAG + 5 个闸门；L3 Orchestrator 负责调度与状态转移，L2 Agent 负责生成/修复，L1 Adapter 在受限容器执行 EDA；事实写入 append-only RunEvent，产物写入 CAS，L4/L5 仅作投影，S15 输出 EvidenceBundle。
 
+一次命令的跨文件调用链（把 L4→L3→L0→L4/L5 串起来，避免逐文件摸索）：`web/frontend/src/api.ts`（REST/WS/SSE 客户端）→ `web/backend/app.py:create_app`（路由与 `require_store()`）→ `web/backend/execution.py`（`create_ui_run` / `start_ui_run` / `open_ui_gate` / `execute_ui_stage`，经 `_command()` 注入幂等键）→ `orchestrator/engine.py:Orchestrator.handle(command, run_id, payload, idempotency_key)`（16 条命令）→ `orchestrator/event_store.py:append_event_idempotent` / `append_command_idempotent`（append-only `events` 表、`run_seq` 严格 +1、幂等键）→ `orchestrator/state.py:RunState.apply(event)`（读模型，13 态转移与 STALE 级联）→ `web/backend/projection.py:*_projection()`（只读投影：Flow / Logs / Artifacts / Review / Agent / Compare / Diagnostics）→ `app.py` 的 `/api/v1/runs/{id}/stream`（SSE）与 `/ws/runs/{id}`（WS，`last_seq` 补齐）→ 前端视图。阶段图、13 态/六态分层与回边充要条件见 `docs/设计方案.md` §4。
+
 代码级不变量：
 - append-only `events` 表是事实源，`run_seq` 单调、`last_seq` 回放、幂等键、先 intent 再 result；WS/SSE 只是投影。
 - 产物按 sha256 内容寻址（CAS），旧版本永不覆盖；重跑创建 `retry_of` 新 Run。
 - 批准绑定 `(revision_digest, dag_revision, policy_revision)`，上游变化自动 `ApprovalExpired`。
 - 13 态状态集合；`INCONCLUSIVE` / `unevaluated` / `within_noise` / `WAIVED` / `SKIPPED` 不得显示为通过。
+- 3 条受控回边（`web/backend/projection.py:25` `BACK_EDGES`，M2 已启用）：`route_to_synth` S9→S5、`signoff_to_floorplan` S10/S11→S6、`verify_to_rtl` S2/S3→S1；充要条件含「差异在 T 外、属于允许的三类、预算未耗尽、第 2 轮起经人工确认」，RTL 修改必须人工确认（`docs/设计方案.md` §4）。
 - 三重判据 = 几何摘要一致（+ XOR 漂移检查）∧ LVS 唯一匹配 ∧ 关键指标在 T 内；禁止用 GDS sha256 判定版图等价。
 - 任何「改善/退化」声明必须附相对实测噪声阈值 T 的位置；T 未标定禁展示「优于/劣于」；FixLoop 在噪声内不自动触发。
 - LLM 生成代码视为不可信：沙箱基线 + 工具边界（JSON Schema / 路径白名单 / 命令 allowlist / HITL）不得绕过。
@@ -157,7 +161,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 | `adapters/librelane/` | 锁定版 LibreLane 3.0.17 容器 adapter（`adapter.yaml` + parser + progress anchors）；未填 `version_pin` / `image_digest` 会拒绝执行 |
 | `adapters/sandbox.py` | 无 shell 的 Docker 沙箱命令（non-root、read-only root、default-deny seccomp `deploy/sandbox/seccomp.json`）、路径 / 命令 / env 白名单、敏感 env 拒绝、HITL 高风险动作闸门 |
 | `osw/` | `python -m osw.cli doctor\|reproduce`；`doctor.py` 环境漂移；`reproduce.py` R1–R4 与自证等级 S0–S3；`degradation.py` `choose_execution_mode()`（LLM 不可用时 `agent`/`manual`/`blocked` 降级，`agents/runner.py` 使用，`test_sandbox_v6.py` 覆盖） |
-| `ci/` | `m0_pipeline.py` 真实 `uart_apb` × SKY130A 双跑；`m0_flow.py`、`v2_check.py`、`run_daily_r2.py`、`evidence.py`（自包含 bundle，禁止覆盖历史）、`noise.py` / `calibrate_noise.py`（`calibrate_noise_profile` + `--profile-output`）、`r2_sentinel.py`、`license_check.py`、`fetch_pdk.py`、`klayout_geometry_digest.py`；M1：`run_m1_evidence.py`、`evaluate_local_llm.py`（ollama/openai_compatible/fixture）、`evaluate_formal.py`；M2：`run_m2_evidence.py`；M3：`run_m3_evidence.py`、`sbom.py`、`offline_bundle.py`、`compose_smoke.py`、`run_e2e.py`、`ui_audit.py`、`v_checks.py`、`dual_pdk_compare.py`、`klayout_tile_render.py`、`run_noise_calibration.py`、`triple_criterion.py`、`run_ihp_fullchip.py`、`traceability_demo.py` |
+| `ci/` | `m0_pipeline.py` 真实 `uart_apb` × SKY130A 双跑；`m0_flow.py`、`v2_check.py`、`run_daily_r2.py`、`evidence.py`（自包含 bundle，禁止覆盖历史）、`noise.py` / `calibrate_noise.py`（`calibrate_noise_profile` + `--profile-output`）、`r2_sentinel.py`、`license_check.py`、`fetch_pdk.py`、`klayout_geometry_digest.py`；M1：`run_m1_evidence.py`、`evaluate_local_llm.py`（ollama/openai_compatible/fixture）、`evaluate_formal.py`；M2：`run_m2_evidence.py`；M3：`run_m3_evidence.py`、`sbom.py`、`offline_bundle.py`、`compose_smoke.py`、`run_e2e.py`、`ui_audit.py`、`v_checks.py`、`dual_pdk_compare.py`、`klayout_tile_render.py`、`run_noise_calibration.py`、`triple_criterion.py`、`run_ihp_fullchip.py`、`run_fullchip_premise.py`（阶段 9 full-chip 签核前提验证，有边界/止损）、`traceability_demo.py` |
 | `web/backend/app.py` | `create_app(db_path)` FastAPI；`/health`、`GET /api/v1/runs`、`POST /api/v1/runs`、`/api/v1/runs/{id}/{flow,logs,events,artifacts,stream,input-mapping,review,agent,compare,diagnostics,layout}`、`POST /api/v1/input-mapping`、`POST /api/v1/runs/{id}/start`、`/gates/{gate}/open`、`/stages/{node}/execute`、`POST /api/v1/runs/{id}/reviews`、`/ws/runs/{id}`；若存在 `web/frontend/dist` 则挂载到 `/` |
 | `web/backend/execution.py` | UI Run 创建/启动/开闸/阶段执行服务：真实 EventStore/Orchestrator 事件链 + 审批绑定；阶段执行显式标注 `ui-fixture`（非 LLM/非 EDA、非签核证据）；支持失败注入供诊断屏验证 |
 | `web/backend/projection.py` | 只读投影：Flow（含 `input_mapping`/S0/S1 mode、M2 回边已启用与 FixLoop 摘要）、Logs、Artifacts、Review（批注/指令/回应配对/绑定）、Agent（上下文/裁剪/工具/Token/降级）、Compare（噪声带/可比键/Markdown）、Diagnostics（自动+记录诊断）；3 条回边 M2 已启用受控执行 |
@@ -244,7 +248,7 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 ## 7. 空态登记
 
 - `—` 空态清单以 `docs/状态.md` §7 为准；当前主要缺口：IHP×spm T 未标定、成本账单、V10 外部贡献者/试用者记录、GF180MCU PDK、full-chip DRC/LVS/天线/密度签核（D25 负责人书面接受边界，D22 门槛满足；full-chip 签核未通过事实保留；`v1.0.0` tag 已于 2026-12-25 追加（D26），不宣称签核通过）。
-- 当前测试基线 262 passed（核对日 2026-12-27，新增中英 README 事实一致性门禁 5 项后复测）；各测试文件职责见 §4.2；PR/每日 CI 说明见 §0 注。
+- 当前测试基线 262 passed（核对日 2026-12-27，新增中英 README 事实一致性门禁 5 项后复测；需前端 `node_modules` 完整且本地 `evidence/m0-pass-r1-*` 包 `SHA256SUMS` 校验一致，两者缺失/漂移时的 skip 与失败见 §8）；各测试文件职责见 §4.2；PR/每日 CI 说明见 §0 注。
 - 维护模式边界见 `docs/状态.md` §2 与 `docs/记录/结项总结报告.md`；最近维护批次报告为 `docs/记录/验收报告/阶段-12-维护-2026-12-26-审查修复与文档整理.md`（F1~F5 修复与文档整理）；现行任务卡 `docs/任务卡/任务卡-阶段12-维护.md` 挂起，无负责人点名范围不得执行。
 - 占位文档清单见 `docs/状态.md` §7；每阶段收尾核对一次。
 
@@ -257,3 +261,4 @@ OpenSilicon Workstation（OSW）：100% 免费/开源工具链 + 可插拔开源
 - 阶段护栏：阶段 11 已由负责人 `/end` 收尾（D27，结项收尾完成，进入受控维护模式）；`v1.0.0` tag 已于 2026-12-25 追加（D26，指向 `ba590a7...`），不得移动/重打；维护卡 `docs/任务卡/任务卡-阶段12-维护.md` 挂起，仅处理负责人点名的已复现缺陷 / 文档事实不一致 / 安全与凭据风险，新功能或重开开发须负责人明确授权（D22/D25/D26/D27）。
 - 不执行 `git clean -fd`；删除先确认；不清理、不提交 `tmp/`；`runs/`、`evidence/`、`pdk/`、`.venv/`、`web/frontend/dist/` 等本地产物勿提交。
 - 前端没有独立 lint 脚本；`npm --prefix web/frontend run build` 已包含 `tsc --noEmit` 类型检查。
+- 本地 `evidence/` 被 `.gitignore` 忽略且非干净检出；`tests/test_m3_sbom.py` 与 `ci/run_m3_evidence.py` 会读取本地 `evidence/m0-pass-r1-*` 证据包并校验其 `SHA256SUMS`：缺包时相关用例显式 skip，若其中 `provenance.json` 与记录的 sha256 漂移，全量测试会报 2 项失败（`test_offline_bundle_verify_pack_and_verify_package` / `test_m3_evidence_generator_produces_real_honest_bundle`，`INVALID_CHECKSUM_MANIFEST`）；缺 `web/frontend/node_modules` 时 `license_check` 失败并连带 `test_m3_release.py` / `test_m3_sbom.py` 失败。这些都是本地产物/依赖状态而非代码回归，重建该包或 `npm --prefix web/frontend ci` 即可；不要改判据或伪造 checksum 绕过。
