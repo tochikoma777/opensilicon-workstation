@@ -3,7 +3,8 @@ name: pr-smoke
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [master, main]
+  workflow_dispatch:
 
 jobs:
   smoke:
