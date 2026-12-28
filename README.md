@@ -307,7 +307,7 @@ set -a; source .env; set +a; .venv/bin/python -m ci.run_full_flow
 ### 已知问题与边界（发布声明必须保留）
 
 - **full-chip 签核未通过**：KLayout DRC 1367 违例（全部位于 pad 环带，核心区 0 条；1279 条 wide/huge-metal 间距规则）、Netgen LVS 顶层 pin matching 失败（layout 81 pin vs source 83 port，缺 VDD/VSS，65 pin mismatch）、Magic DRC/Density/Filler/Antenna 与 KLayout LVS deck 仍超止损、Magic-vs-KLayout XOR=89（非 0）、阶段 8 保留 max slew 29 / max cap 16 违例、seal ring 仅 100×100µm 小样未并入 full-chip GDS。
-- **其他遗留 / 未获得**（详见 [`docs/状态.md`](docs/状态.md) §8 台账，均保留不删除）：本地零外联 LLM 缺口（使用负责人 API 完成真实评测；本地无 7B+ 离线模型）、GF180MCU PDK 未获得、IHP×spm NoiseProfile 未标定、V10 外部贡献/试用 0/3、`axe-core` 未获得（以浏览器 WCAG 自动检查替代并标注）、L-1 PR CI 远端尚未触发/观测（`origin` 已配置并推送 `master`/`v1.0.0`，`pr-smoke` 仅由 PR/main 触发）、L-6 S0 规格歧义待处理、kepler-formal 未安装（S2'/S5b 显式 `SKIPPED/not_enabled`）。
+- **其他遗留 / 未获得**（详见 [`docs/状态.md`](docs/状态.md) §8 台账，均保留不删除）：本地零外联 LLM 缺口（使用负责人 API 完成真实评测；本地无 7B+ 离线模型）、GF180MCU PDK 未获得、IHP×spm NoiseProfile 未标定、V10 外部贡献/试用 0/3、`axe-core` 未获得（以浏览器 WCAG 自动检查替代并标注）、kepler-formal 未安装（S2'/S5b 显式 `SKIPPED/not_enabled`）。L-1（远端 pr-smoke 实跑，run `52320875274` success）与 L-6（补全 `demo/uart_apb/spec.md` 并重跑全流程 pass）已于 2026-12-28 维护批次解决。
 - **已裁决不做（v1.0 之前）**：先进工艺（130/180nm 为主）、商业 sign-off 等价 / 商业 LEC / 商业工具接入、模拟与混合信号、DFT 主链路（仅实验性扩展点）、LLM 功能正确性担保、GDS 字节级可复现承诺、多用户与权限系统、移动端适配、分布式调度、跨版本字节级一致承诺。
 - **数据流向**：真实 API 评测使用负责人提供的 OpenAI-compatible 端点（当前 `deepseek-flash`），设计数据会离开本机，费用由负责人承担并逐次确认；本地默认零付费支出。
 - 四种“免费”分别声明：工具链零费用零 NDA；PDK 免费获取（IHP-Open-PDK Apache-2.0 含署名义务）；本地 LLM 零费用零外联（当前为缺口）；**流片通道不是免费**（Tiny Tapeout €70/tile；IHP Open-Silicon MPW 为低价通道），需用户自行核对面积下限、批次截止与商业条款，不写“保证可流片”。
